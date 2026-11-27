@@ -1,4 +1,4 @@
-import '../../config/config.dart'
+import '../config.dart'
     show
         ConfigOptionBase,
         OptionDefinition,
@@ -9,7 +9,7 @@ import '../../config/config.dart'
         MultiOption,
         addOptionsToReceiver,
         OptionReceiver;
-import 'command_usage.dart' show wrapTextAsLines;
+import 'wrap_text.dart';
 
 class OptionsUsageGenerator {
   late final List<OptionOrSeparator> _optionItems;
