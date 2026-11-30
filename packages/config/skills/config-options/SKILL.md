@@ -114,7 +114,7 @@ For any other value type, write a custom option: [custom-option-types.md](refere
 ### Computed values
 
 - `fromDefault: _defaultDir` is a default that is computed when the options are resolved, such as the current directory. Add `defaultValueHelp` for the text that the usage shows as the default.
-- `fromCustom: _deriveName` derives the value from other options. It runs when the arguments, the environment, and the configuration file gave no value, and a null result falls through to the default. Its parameter is the `Configuration` under construction. It can read an option that is already resolved. Non-positional options are resolved before positional ones, and declaration order is not kept, so give the dependency no `argPos` and this option a positional `argPos`.
+- `fromCustom: _deriveName` derives the value from other options. It runs when the arguments, the environment, and the configuration file gave no value, and a null result falls through to the default. Its parameter is the `Configuration` under construction, where it reads options that are declared before its own option and are not positional. Options without `argPos` are resolved first, in declaration order.
 
 ### Validation
 

@@ -95,7 +95,7 @@ Configuration<ServeOption> resolveServe(List<String> args) {
 }
 ```
 
-- **Order.** The broker reads the file option while another option is resolved. Non-positional options are resolved before positional ones, and declaration order among them is not kept. Keep the file option non-positional: a positional file option is resolved after the named options, which is too late for an option that reads it.
+- **Order.** The broker reads the file option from `cfg`, the configuration under construction. Declare the file option before every option that has a `configKey`, and give it no `argPos`: options without `argPos` are resolved first, in declaration order.
 - **One broker for one resolution.** At is good practice for a broker to lazy load on the first lookup and cache it. If resolve is called several times (e.g. in tests), then it is good practice to create a new broker for each call.
 - **Return type.** `valueOrNull` returns the value as the source gives it, so numbers and booleans in the file keep their type.
 - **A file that cannot be read.** `fromFile` throws an `ArgumentError` for a missing file and an `UnsupportedError` for another extension. Both are errors of the program, so the file option checks them first: `mode: PathExistMode.mustExist` and the `customValidator` above turn them into usage errors. A file with invalid JSON or YAML is reported as a usage error by the package.
