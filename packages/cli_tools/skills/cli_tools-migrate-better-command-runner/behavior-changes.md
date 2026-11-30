@@ -62,7 +62,7 @@ Usage text:
 
 - The usage line of the root is `Usage: <executable> [global-options] <command> [arguments]`.
 - The usage line of a command is the generated synopsis, for example `Usage: <executable> greet --name=<name> [--region=<region>]`. It was `Usage: <executable> greet [arguments]`. An `invocation` override that restated the command line is removed, so the baseline shows this generated line. An override kept because the synopsis does not describe the command stays, and the report names it.
-- The option list of a command has a new layout. Its first row is `-h, --help`, as before.
+- The option list of a command has a new layout. By default its first row is `-h, --help`, as before.
 - The root usage lists the built-in `completion` command.
 
 Usage errors:

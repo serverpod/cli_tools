@@ -147,7 +147,7 @@ Done when all of these are true:
 
 - No command name or alias starts with `-`.
 - No middleware and no command tests an option value in order to skip the command.
-- Tests run each action option alone, after its subcommand, on a command line with a mandatory option missing, and before another subcommand, which is a usage error.
+- Tests run each action option alone, after its subcommand, on a command line with a mandatory option missing, and before a subcommand where one can follow, which is a usage error.
 
 ### 8. Update the entry point, completion, tools, and descriptions
 
