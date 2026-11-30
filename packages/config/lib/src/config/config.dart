@@ -3,7 +3,6 @@ export 'arg_parser/arg_parser.dart';
 export 'arg_parser_facade.dart'
     show
         addOptionsToReceiver,
-        prepareOptionsForParsing,
         legacyParsedArgs,
         legacyParsedArgsFromArgResults,
         newParsedArgs,

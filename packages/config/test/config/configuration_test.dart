@@ -1,4 +1,3 @@
-import 'package:args/args.dart';
 import 'package:config/config.dart';
 import 'package:test/test.dart';
 
@@ -391,17 +390,6 @@ void main() async {
 
       expect(config.value(projectIdOpt), 'constDefaultValue');
     });
-
-    test(
-      'when the legacy parser reads no arguments '
-      'then the result is the configured default',
-      () {
-        final parser = ArgParser();
-        prepareOptionsForParsing([projectIdOpt], parser);
-
-        expect(parser.parse(const []).option('project'), 'constDefaultValue');
-      },
-    );
   });
 
   group('Given defaultValueHelp and allowed values', () {
@@ -457,20 +445,6 @@ void main() async {
         equals('--suit    (defaults to "the red and black suits")'),
       );
     });
-
-    test(
-      'when the legacy parser reads no arguments '
-      'then the result is the configured defaults',
-      () {
-        final parser = ArgParser();
-        prepareOptionsForParsing([suits], parser);
-
-        expect(
-          parser.parse(const []).multiOption('suit'),
-          ['clubs', 'hearts'],
-        );
-      },
-    );
   });
 
   group('Given a flag with defaultValueHelp', () {
@@ -490,16 +464,6 @@ void main() async {
         ),
       );
     });
-
-    test(
-      'when the legacy parser reads no arguments then the flag stays on',
-      () {
-        final parser = ArgParser();
-        prepareOptionsForParsing([color], parser);
-
-        expect(parser.parse(const []).flag('color'), isTrue);
-      },
-    );
   });
 
   group('Given a flag without defaultValueHelp', () {

@@ -1,24 +1,14 @@
 import 'package:args/args.dart' show ArgResults, ArgParser;
 
 import 'arg_parser/arg_parser.dart' show scanAndParseArgs, ArgParseResult;
-import 'arg_parser_bridge.dart' show OldParsedArgs, addOptionsToParser;
+import 'arg_parser_bridge.dart' show OldParsedArgs;
 import 'options.dart'
     show
         OptionDefinition,
-        validateOptions,
         ConfigOptionBase,
         FlagOption,
         MultiOption,
         OptionGroup;
-
-/// Validates and prepares a set of options for a legacy [ArgParser].
-void prepareOptionsForParsing(
-  final Iterable<OptionDefinition> options,
-  final ArgParser argParser,
-) {
-  final argNameOpts = validateOptions(options);
-  addOptionsToParser(argNameOpts, argParser, addGroupSeparators: true);
-}
 
 /// Throws [FormatException] from [ArgParser.parse] if the argument parsing fails.
 OldParsedArgs legacyParsedArgs(
