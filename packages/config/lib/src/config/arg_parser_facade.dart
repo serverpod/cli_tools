@@ -140,13 +140,10 @@ class NewParsedArgs implements ParsedArgs {
 ///     - groupless options are added first in their original order
 ///     - relative order of all options within a group is preserved
 ///     - relative order of all groups is preserved
-///
-/// By default,
-/// [addGroupSeparators] is `false` to ensure backwards compatibility.
 void addOptionsToReceiver(
   final Iterable<OptionDefinition> argNameOpts,
   final OptionReceiver receiver, {
-  final bool addGroupSeparators = false,
+  final bool addGroupSeparators = true,
 }) {
   // plain option-addition without any group separator logic
   if (!addGroupSeparators) {

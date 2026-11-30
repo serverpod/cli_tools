@@ -94,7 +94,7 @@ void main() {
             '-h, --help        Print this usage information.',
             '-t, --target      ',
             '--[no-]release    ',
-            '                  (defaults to false)',
+            '                  (defaults to "false")',
             '{0}               ',
             '',
             'Run "tool help" to see global options.',

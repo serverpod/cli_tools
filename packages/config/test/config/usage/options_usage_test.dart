@@ -43,7 +43,7 @@ void main() {
           _usage(const [
             '-t, --target      ',
             '--[no-]release    ',
-            '                  (defaults to false)',
+            '                  (defaults to "false")',
             '{0}               ',
           ]),
         );
@@ -306,7 +306,7 @@ void main() {
         _usage(const [
           '-d, --output-dir    '
               'Override the directory to write the Dart source file to',
-          '                    (defaults to <package-root>/packages/cli_tools/)',
+          '                    (defaults to "<package-root>/packages/cli_tools/")',
         ]),
       );
     });
@@ -322,7 +322,7 @@ void main() {
         ),
       ]);
 
-      expect(usage, contains('(defaults to <package-root>/lib/)'));
+      expect(usage, contains('(defaults to "<package-root>/lib/")'));
       expect(usage, isNot(contains('/tmp/generated')));
     });
   });
@@ -340,7 +340,7 @@ void main() {
             defaultValueHelp: 'a pair',
           ),
         ]),
-        contains('values: [1 - 10] (defaults to a pair)'),
+        contains('values: [1 - 10] (defaults to "a pair")'),
       );
     });
   });
@@ -383,7 +383,7 @@ void main() {
         _usage(const [
           '--count    How many',
           '           integer',
-          '           values: [1 - 10] (defaults to 2)',
+          '           values: [1 - 10] (defaults to "2")',
         ]),
       );
     });

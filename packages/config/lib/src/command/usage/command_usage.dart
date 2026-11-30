@@ -158,7 +158,6 @@ String getOptionsUsage(
   final optionsUsage = OptionsUsageGenerator(
     options,
     lineLength: lineLength,
-    addGroupSeparators: true,
   ).generate();
 
   final buffer = StringBuffer()

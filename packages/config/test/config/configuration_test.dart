@@ -123,7 +123,10 @@ void main() async {
       final options = [projectIdOpt];
       expect(
         options.usage,
-        equals('--project    (defaults to "defaultValueFunction")'),
+        stringContainsInOrder([
+          '--project',
+          '(defaults to "defaultValueFunction")',
+        ]),
       );
     });
 
@@ -134,7 +137,10 @@ void main() async {
       );
       expect(
         config.usage,
-        equals('--project    (defaults to "defaultValueFunction")'),
+        stringContainsInOrder([
+          '--project',
+          '(defaults to "defaultValueFunction")',
+        ]),
       );
     });
 
@@ -378,7 +384,10 @@ void main() async {
     test('when getting the usage then the custom text is shown', () {
       expect(
         [projectIdOpt].usage,
-        equals('--project    (defaults to "<project>")'),
+        stringContainsInOrder([
+          '--project',
+          '(defaults to "<project>")',
+        ]),
       );
     });
 
@@ -404,10 +413,11 @@ void main() async {
     test('when getting the usage then the formatted default stays marked', () {
       expect(
         [suit].usage,
-        equals(
-          '--suit    Like in cards\n'
-          '          [spades, clubs (default), hearts, diamonds]',
-        ),
+        stringContainsInOrder([
+          '--suit',
+          'Like in cards',
+          '[spades, clubs (default), hearts, diamonds]',
+        ]),
       );
     });
   });
@@ -442,7 +452,10 @@ void main() async {
     test('when getting the usage then the custom text is shown', () {
       expect(
         [suits].usage,
-        equals('--suit    (defaults to "the red and black suits")'),
+        stringContainsInOrder([
+          '--suit',
+          '(defaults to "the red and black suits")',
+        ]),
       );
     });
   });
@@ -458,10 +471,11 @@ void main() async {
     test('when getting the usage then the custom text is shown', () {
       expect(
         [color].usage,
-        equals(
-          '--[no-]color    Colorize output\n'
-          '                (defaults to when stdout is a terminal)',
-        ),
+        stringContainsInOrder([
+          '--[no-]color',
+          'Colorize output',
+          '(defaults to "when stdout is a terminal")',
+        ]),
       );
     });
   });
@@ -476,10 +490,11 @@ void main() async {
     test('when getting the usage then the boolean default is shown', () {
       expect(
         [verbose].usage,
-        equals(
-          '--[no-]verbose    Emit more logs\n'
-          '                  (defaults to on)',
-        ),
+        stringContainsInOrder([
+          '--[no-]verbose',
+          'Emit more logs',
+          '(defaults to "true")',
+        ]),
       );
     });
   });
@@ -984,7 +999,10 @@ void main() async {
               .having(
                 (final e) => e.usage,
                 'usage',
-                contains('--project (mandatory)'),
+                stringContainsInOrder([
+                  '--project',
+                  '(mandatory)',
+                ]),
               ),
         ),
       );

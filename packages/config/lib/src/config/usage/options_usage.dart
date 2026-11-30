@@ -18,7 +18,7 @@ class OptionsUsageGenerator {
   OptionsUsageGenerator(
     final Iterable<OptionDefinition> options, {
     this.lineLength,
-    final bool addGroupSeparators = false,
+    final bool addGroupSeparators = true,
   }) {
     final receiver = OptionItemReceiver();
     addOptionsToReceiver(
@@ -158,7 +158,7 @@ class OptionsUsageGenerator {
   static String? _generateDefault(final ConfigOptionBase option) {
     final def = option.defaultValueString();
     if (def == null) return null;
-    return '(defaults to $def)';
+    return '(defaults to "$def")';
   }
 
   static String? _generateMandatory(final ConfigOptionBase option) {

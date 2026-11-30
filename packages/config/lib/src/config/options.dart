@@ -3,7 +3,6 @@ import 'dart:async' show FutureOr;
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
-import 'arg_parser_bridge.dart';
 import 'arg_parser_facade.dart';
 import 'completion.dart';
 import 'configuration.dart' show Configuration;
@@ -12,6 +11,7 @@ import 'exceptions.dart';
 import 'option_resolution.dart';
 import 'option_resolution_impl.dart';
 import 'source_type.dart';
+import 'usage/usage.dart' show OptionsUsageGenerator;
 
 /// Common interface to enable same treatment for [ConfigOptionBase]
 /// and option enums.
@@ -1067,7 +1067,8 @@ void _claimArg(
 extension PrepareOptions on Iterable<OptionDefinition> {
   /// Returns the usage help text for these options.
   String get usage {
-    return oldUsage(this);
+    final optionsUsageGenerator = OptionsUsageGenerator(this);
+    return optionsUsageGenerator.generate();
   }
 
   /// Returns the option definition for the given enum name,
