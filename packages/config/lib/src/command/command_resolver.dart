@@ -5,7 +5,6 @@ import '../../config.dart'
         subcommandRequiredErrorPrefix,
         CommandDefinition,
         OptionDefinition,
-        UsageException,
         CommandUsageException,
         formatConfigError;
 import 'abstract_command.dart';

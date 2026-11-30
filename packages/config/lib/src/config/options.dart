@@ -681,11 +681,6 @@ abstract class ConfigOptionBase<V> implements OptionDefinition<V> {
         return _makeFormatErrorMessage(e);
       } on InvalidValueException catch (e) {
         return _makeErrorMessage(e.message);
-      } on UsageException catch (e) {
-        // Retained for backwards compatibility for users who may have custom
-        // option implementations that throw UsageException.
-        // TODO: Remove in a future version.
-        return _makeErrorMessage(e.toString());
       }
     }
     return null;

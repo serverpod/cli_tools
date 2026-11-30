@@ -1,9 +1,7 @@
-import 'package:args/command_runner.dart' show UsageException;
+import 'package:args/command_runner.dart' as args show UsageException;
 
 import 'arg_parser/arg_parser.dart' show CommandDefinition;
 import 'options.dart';
-
-export 'package:args/command_runner.dart' show UsageException;
 
 sealed class ConfigDefinitionError extends Error {}
 
@@ -60,6 +58,23 @@ class InvalidValueException implements Exception {
   }
 }
 
+/// Thrown when the usage of an option or command is invalid.
+///
+/// Implements [args.UsageException] for backwards compatibility,
+/// will be removed in a future version.
+class UsageException implements args.UsageException {
+  @override
+  final String message;
+  @override
+  final String usage;
+
+  UsageException(this.message, this.usage);
+
+  @override
+  String toString() => '$message\n\n$usage';
+}
+
+/// Thrown when the usage of a command or an option of a command is invalid.
 class CommandUsageException extends UsageException {
   final CommandDefinition command;
 
