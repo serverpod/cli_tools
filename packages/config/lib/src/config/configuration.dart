@@ -333,8 +333,10 @@ class Configuration<O extends OptionDefinition> {
     _errors.addAll(parsedArgs?.parseErrors ?? []);
 
     final posArgs = (parsedArgs?.rest ?? []).iterator;
-    final orderedOpts = _options.sorted(
-      (final a, final b) =>
+    final orderedOpts = _options.toList();
+    mergeSort(
+      orderedOpts,
+      compare: (final a, final b) =>
           (a.option.argPos ?? -1).compareTo(b.option.argPos ?? -1),
     );
 

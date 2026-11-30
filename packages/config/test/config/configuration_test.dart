@@ -2684,6 +2684,44 @@ void main() async {
     });
   });
 
+  group('Given many named options that each derive their value '
+      'from the option declared before', () {
+    // More options than the SDK sorts with its stable insertion sort.
+    final options = <StringOption>[
+      const StringOption(argName: 'opt0', defaultsTo: 'value'),
+    ];
+    for (var i = 1; i < 100; i++) {
+      final previous = options.last;
+      options.add(
+        StringOption(
+          argName: 'opt$i',
+          fromCustom: (final cfg) => cfg.optionalValue(previous),
+        ),
+      );
+    }
+
+    test('when resolving '
+        'then every option gets the value of the first option', () async {
+      final config = Configuration.resolveNoExcept(options: options);
+
+      expect(options.map(config.optionalValue), everyElement('value'));
+    });
+
+    test('when a positional option is declared first '
+        'then it reads the named options that are declared after it', () async {
+      final positional = StringOption(
+        argPos: 0,
+        fromCustom: (final cfg) => cfg.optionalValue(options.last),
+      );
+
+      final config = Configuration.resolveNoExcept(
+        options: [positional, ...options],
+      );
+
+      expect(config.optionalValue(positional), 'value');
+    });
+  });
+
   group('Given a Configuration with an options enum', () {
     final Configuration<_TestOption> config = Configuration.fromValues(
       values: <_TestOption, Object>{
