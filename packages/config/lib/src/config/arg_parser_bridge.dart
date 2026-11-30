@@ -82,19 +82,6 @@ class OldParsedArgs implements ParsedArgs {
   List<String> get parseErrors => const [];
 }
 
-/// Returns the usage help text for these options.
-String oldUsage(final Iterable<OptionDefinition> options) {
-  final parser = ArgParser();
-  final argOptions = options.where((final o) => o.option.argName != null);
-  addOptionsToParser(
-    argOptions,
-    parser,
-    addGroupSeparators: true,
-    usageOnly: true,
-  );
-  return parser.usage;
-}
-
 void addOptionsToParser(
   final Iterable<OptionDefinition> argNameOpts,
   final ArgParser argParser, {

@@ -1,4 +1,4 @@
-import '../../config/config.dart'
+import '../config.dart'
     show
         ConfigOptionBase,
         OptionDefinition,
@@ -9,7 +9,7 @@ import '../../config/config.dart'
         MultiOption,
         addOptionsToReceiver,
         OptionReceiver;
-import 'command_usage.dart' show wrapTextAsLines;
+import 'wrap_text.dart';
 
 class OptionsUsageGenerator {
   late final List<OptionOrSeparator> _optionItems;
@@ -18,7 +18,7 @@ class OptionsUsageGenerator {
   OptionsUsageGenerator(
     final Iterable<OptionDefinition> options, {
     this.lineLength,
-    final bool addGroupSeparators = false,
+    final bool addGroupSeparators = true,
   }) {
     final receiver = OptionItemReceiver();
     addOptionsToReceiver(
@@ -158,7 +158,7 @@ class OptionsUsageGenerator {
   static String? _generateDefault(final ConfigOptionBase option) {
     final def = option.defaultValueString();
     if (def == null) return null;
-    return '(defaults to $def)';
+    return '(defaults to "$def")';
   }
 
   static String? _generateMandatory(final ConfigOptionBase option) {

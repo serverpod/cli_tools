@@ -1,24 +1,14 @@
 import 'package:args/args.dart' show ArgResults, ArgParser;
 
 import 'arg_parser/arg_parser.dart' show scanAndParseArgs, ArgParseResult;
-import 'arg_parser_bridge.dart' show OldParsedArgs, addOptionsToParser;
+import 'arg_parser_bridge.dart' show OldParsedArgs;
 import 'options.dart'
     show
         OptionDefinition,
-        validateOptions,
         ConfigOptionBase,
         FlagOption,
         MultiOption,
         OptionGroup;
-
-/// Validates and prepares a set of options for a legacy [ArgParser].
-void prepareOptionsForParsing(
-  final Iterable<OptionDefinition> options,
-  final ArgParser argParser,
-) {
-  final argNameOpts = validateOptions(options);
-  addOptionsToParser(argNameOpts, argParser, addGroupSeparators: true);
-}
 
 /// Throws [FormatException] from [ArgParser.parse] if the argument parsing fails.
 OldParsedArgs legacyParsedArgs(
@@ -150,13 +140,10 @@ class NewParsedArgs implements ParsedArgs {
 ///     - groupless options are added first in their original order
 ///     - relative order of all options within a group is preserved
 ///     - relative order of all groups is preserved
-///
-/// By default,
-/// [addGroupSeparators] is `false` to ensure backwards compatibility.
 void addOptionsToReceiver(
   final Iterable<OptionDefinition> argNameOpts,
   final OptionReceiver receiver, {
-  final bool addGroupSeparators = false,
+  final bool addGroupSeparators = true,
 }) {
   // plain option-addition without any group separator logic
   if (!addGroupSeparators) {
