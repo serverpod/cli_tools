@@ -1,3 +1,8 @@
+## 0.15.0-beta.4
+
+ - **FIX**(command): Make action options exclusive relative to other subcommands ([#164](https://github.com/serverpod/cli_tools/issues/164)). ([83e74739](https://github.com/serverpod/cli_tools/commit/83e7473915364395445458f283a46e63fbdce341))
+ - **DOCS**(cli_tools): Document how to use BetterCommandRunner ([#161](https://github.com/serverpod/cli_tools/issues/161)). ([9ddd1bf3](https://github.com/serverpod/cli_tools/commit/9ddd1bf3707acda76d7c223e9e0561a2630bcee2))
+
 ## 0.15.0-beta.3
 
  - Update a dependency to the latest release.

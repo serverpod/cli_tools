@@ -1,3 +1,14 @@
+## 1.0.0-beta.4
+
+ - **REFACTOR**(config): Removed direct dependency on args UsageException ([#171](https://github.com/serverpod/cli_tools/issues/171)). ([bc83cc61](https://github.com/serverpod/cli_tools/commit/bc83cc61c6083dec9388b4e6ef2756276c4b776d))
+ - **PERF**(command): Skip definitions validation on completion requests ([#167](https://github.com/serverpod/cli_tools/issues/167)). ([9711d6a4](https://github.com/serverpod/cli_tools/commit/9711d6a4219f9d2d720eb847c3232a3556e6fbb6))
+ - **FIX**(config): Handle option groups consistently ([#166](https://github.com/serverpod/cli_tools/issues/166)). ([07b03e53](https://github.com/serverpod/cli_tools/commit/07b03e538a38af2053f234675ad6accad707019b))
+ - **FIX**(command): Always include global --help in subcommands' usage ([#165](https://github.com/serverpod/cli_tools/issues/165)). ([39d257b2](https://github.com/serverpod/cli_tools/commit/39d257b258cd0865c6bdff2e52bfcf2ca1632597))
+ - **FIX**(command): Make action options exclusive relative to other subcommands ([#164](https://github.com/serverpod/cli_tools/issues/164)). ([83e74739](https://github.com/serverpod/cli_tools/commit/83e7473915364395445458f283a46e63fbdce341))
+ - **FIX**(command): Runners without subcommands get proper invocation synopsis ([#163](https://github.com/serverpod/cli_tools/issues/163)). ([01c516d1](https://github.com/serverpod/cli_tools/commit/01c516d1d008cb33b8426ca36f7b0de048e345ef))
+ - **FIX**(command): Report a usage error when a configBroker reads a failed option ([#162](https://github.com/serverpod/cli_tools/issues/162)). ([edc4e111](https://github.com/serverpod/cli_tools/commit/edc4e111aea392bb93f3eda25c5dd9aaa521935f))
+ - **DOCS**(config): Add development agent skills and update the READMEs ([#168](https://github.com/serverpod/cli_tools/issues/168)). ([0fa1ac84](https://github.com/serverpod/cli_tools/commit/0fa1ac8494a4d8ce0f916caaebf6c9a1f0aa9ee9))
+
 ## 1.0.0-beta.3
 
  - **FIX**(config): Consistent FormatException handling for MultiOption ([#158](https://github.com/serverpod/cli_tools/issues/158)). ([cf0b1471](https://github.com/serverpod/cli_tools/commit/cf0b147114e5c69bffa43e519f7841ac7f093685))
