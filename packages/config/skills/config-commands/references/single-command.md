@@ -3,6 +3,8 @@
 A program that does one thing is a `CommandRunner` without subcommands. A subclass of the runner holds the options and the work. The program still gets `--help`, usage errors, middlewares, and shell completion.
 
 ```dart
+import 'dart:io';
+
 enum CatOption<V extends Object> implements OptionDefinition<V> {
   file(
     FileOption(
@@ -31,13 +33,16 @@ enum CatOption<V extends Object> implements OptionDefinition<V> {
 
 class CatRunner extends CommandRunner<CatOption, int> {
   CatRunner({StringSink? out, StringSink? err})
-    : super(
+    : _out = out ?? stdout,
+      super(
         'cat',
         'Prints a file.',
         usageOutput: UsageOutputHandler(sinks: OutputSinks(out: out, err: err)),
       ) {
     CatOption.values.forEach(addOption);
   }
+
+  final StringSink _out;
 
   @override
   Future<int> runAsLeaf(CommandContext<CatOption, int> context) async {

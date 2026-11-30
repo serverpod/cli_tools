@@ -104,7 +104,7 @@ abstract class AppCommand<O extends OptionDefinition>
 bool runsActionOption<T>(CommandContext<OptionDefinition, T> context) {
   CommandContext<OptionDefinition, T>? current = context.root();
   while (current != null) {
-    if (current.specifiedActionOptions().isNotEmpty) return true;
+    if (current.specifiedActionOption != null) return true;
     current = current.next;
   }
   return false;
@@ -136,7 +136,7 @@ Middlewares.onBeforeRun((context) async {
 }),
 ```
 
-`specifiedActionOptions()` covers one context, so `runsActionOption` walks the chain.
+`specifiedActionOption` covers one context, so `runsActionOption` walks the chain.
 
 ## Objects of one run
 
@@ -149,11 +149,13 @@ Middlewares.onBeforeRun((context) async {
 ```dart
 Middlewares.withHooks(
   onRun: (context) {
-    final server = context.config.value(GlobalOption.server);
-    context.provider.store(createApiClient(server));
+    if (context.config.errors.isEmpty) {
+      final server = context.config.value(GlobalOption.server);
+      context.provider.store(createApiClient(server));
+    }
     return context;
   },
-  onFinally: (context) => context.provider.fetch<ApiClient>().close(),
+  onFinally: (context) => context.provider.maybeFetch<ApiClient>()?.close(),
 ),
 ```
 

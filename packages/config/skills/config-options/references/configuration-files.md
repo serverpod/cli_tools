@@ -26,7 +26,7 @@ port(
 - `configKeys: ['/server/port', '/port']` tries the keys in order.
 - A string in the file is parsed like a value on the command line: `timeout: 90s` for a `DurationOption`.
 - A value that is not a string must already have the type of the option: a number for an `IntOption` or a `DoubleOption`, a boolean for a `FlagOption`.
-- Write the value of a list option as one string with commas: `hosts: a,b`.
+- Write the value of a list option as one string with commas: `hosts: a,b`. The default parser splits that into two values. `MultiStringOption.noSplit` keeps `a,b` as one value, and a custom separator splits on that separator instead.
 
 A value of another type, such as a YAML list, is reported as a usage error.
 
@@ -95,7 +95,7 @@ Configuration<ServeOption> resolveServe(List<String> args) {
 }
 ```
 
-- **Order.** The broker reads the file option from `cfg`, the configuration under construction. Declare the file option before every option that has a `configKey`.
+- **Order.** The broker reads the file option while another option is resolved. Non-positional options are resolved before positional ones, and declaration order among them is not kept. Keep the file option non-positional: a positional file option is resolved after the named options, which is too late for an option that reads it.
 - **One broker for one resolution.** At is good practice for a broker to lazy load on the first lookup and cache it. If resolve is called several times (e.g. in tests), then it is good practice to create a new broker for each call.
 - **Return type.** `valueOrNull` returns the value as the source gives it, so numbers and booleans in the file keep their type.
 - **A file that cannot be read.** `fromFile` throws an `ArgumentError` for a missing file and an `UnsupportedError` for another extension. Both are errors of the program, so the file option checks them first: `mode: PathExistMode.mustExist` and the `customValidator` above turn them into usage errors. A file with invalid JSON or YAML is reported as a usage error by the package.

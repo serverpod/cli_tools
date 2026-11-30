@@ -10,7 +10,7 @@
 | Need | Form |
 |---|---|
 | One extra check on one option | `customValidator` on that option |
-| A fixed set of values | `EnumOption`, or `allowedValues` on any type |
+| A fixed set of values | `EnumOption`, or `allowedValues` on a type that takes it. `FlagOption`, `FileOption`, and `DirOption` do not; use a `customValidator` |
 | The same constraints or completion on several options | A subclass of an existing type |
 | A value of a Dart type that the package has no option for | A `ValueParser` and a subclass of `ConfigOptionBase` |
 

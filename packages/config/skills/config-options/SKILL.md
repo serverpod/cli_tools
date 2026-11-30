@@ -107,14 +107,14 @@ The type parameter `V` carries the value type of each option to the place where 
 | `MultiStringOption` | `List<String>` | The option repeated (`-t a -t b`), commas (`-t a,b`), or both. `MultiStringOption.noSplit` keeps the commas |
 | `MultiOption<T>` | `List<T>` | A list of another type: `multiParser: MultiParser(IntParser())` |
 
-Every type also takes `allowedValues`, with `allowedHelp` for a description of each value. An option that is not a list can be given once on a command line.
+`FlagOption`, `FileOption`, and `DirOption` do not take `allowedValues` or `allowedHelp`. Other types take `allowedValues`, with `allowedHelp` for a description of each value. An option that is not a list can be given once on a command line.
 
 For any other value type, write a custom option: [custom-option-types.md](references/custom-option-types.md).
 
 ### Computed values
 
 - `fromDefault: _defaultDir` is a default that is computed when the options are resolved, such as the current directory. Add `defaultValueHelp` for the text that the usage shows as the default.
-- `fromCustom: _deriveName` derives the value from other options. It runs when the arguments, the environment, and the configuration file gave no value, and a null result falls through to the default. Its parameter is the `Configuration` under construction, where it reads options that are declared before its own option and are not positional.
+- `fromCustom: _deriveName` derives the value from other options. It runs when the arguments, the environment, and the configuration file gave no value, and a null result falls through to the default. Its parameter is the `Configuration` under construction. It can read an option that is already resolved. Non-positional options are resolved before positional ones, and declaration order is not kept, so give the dependency no `argPos` and this option a positional `argPos`.
 
 ### Validation
 
@@ -126,6 +126,8 @@ For any other value type, write a custom option: [custom-option-types.md](refere
 ## Resolve and read
 
 ```dart
+import 'dart:io';
+
 void main(List<String> args) {
   final Configuration<ExportOption> config;
   try {

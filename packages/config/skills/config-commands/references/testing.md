@@ -88,7 +88,7 @@ test('completion of an option value', () async {
 });
 ```
 
-A response with the directive line only, as in the second test, leaves the completion to the shell. Anything else that was written to the `out` sink during the request shows up in the buffer, which is how a test finds a middleware that writes in completion mode.
+A response that is only the directive `:0`, as in the second test, lets the shell complete files. A directive-only `:4` does not. Anything else that was written to the `out` sink during the request shows up in the buffer, which is how a test finds a middleware that writes in completion mode.
 
 ## Middlewares
 

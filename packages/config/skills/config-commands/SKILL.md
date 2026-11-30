@@ -8,6 +8,8 @@ description: Builds command-line applications with the command framework of the 
 A `CommandRunner` is the root of a tree of commands. Every command has typed options and middlewares. The tree is defined once. Each call to `run` resolves one command line into a chain of `CommandContext` objects and runs the last command on the line, inside the middlewares of the commands before it. Help, usage errors, and shell completion are built in.
 
 ```dart
+import 'dart:io';
+
 import 'package:config/command.dart';
 import 'package:config/config.dart';
 ```
@@ -212,6 +214,9 @@ The middlewares of the runner also run when no command of the application runs: 
 ## Action options
 
 ```dart
+import 'dart:async';
+import 'dart:io';
+
 class VersionOption extends FlagOption with ActionOptionMixin<bool> {
   const VersionOption()
     : super(
@@ -241,7 +246,7 @@ It is a value of the option enum of the command where it is valid: `version(Vers
 
 | Error | What happens | Response |
 |---|---|---|
-| A mistake in the definitions: `OptionDefinitionError`, `CommandDefinitionError` | Every `run` checks the whole tree first and throws. | Fix the definition. |
+| A mistake in the definitions: `OptionDefinitionError`, `CommandDefinitionError` | A normal `run` checks the whole tree first and throws. A completion request, `run(['__complete', ...])`, does not. | Fix the definition. |
 | A mistake on the command line, or in the environment or the configuration file | The framework prints all errors of the line and the usage of the command, then `run` throws a `UsageException`. No middleware has run. | The entry point sets the exit code. |
 | A usage error that a command finds while it runs | The command throws `CommandUsageException('message', this)`. The framework prints it like the errors above. | The same. |
 | Any other failure | It passes the `onError` hooks of the middlewares and then leaves `run`. | An `onError` middleware on the runner maps it to a message and an exit code. See [middlewares.md](references/middlewares.md#error-mapping). |

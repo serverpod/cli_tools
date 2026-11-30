@@ -184,6 +184,10 @@ The option values are resolved from the command line arguments and the
 environment variables, and read with their types:
 
 ```dart
+import 'dart:io';
+
+import 'package:config/config.dart';
+
 void main(final List<String> args) {
   final Configuration<LogOption> config;
   try {
