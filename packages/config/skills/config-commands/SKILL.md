@@ -265,8 +265,8 @@ Everything else is in the section "Shell completion" of `README_command.md`.
 | Topic | Read |
 |---|---|
 | The placement of persistent options, and two commands that use one option name | `README_command.md`, "Persistent options" |
-| A command that runs on an incomplete command line | `README_command.md`, "Commands / actions accepting incomplete command lines" |
-| Extra arguments after the options, and `--` | `README_command.md`, "Parser settings and extra positional arguments" |
+| A command that runs on an incomplete command line | `README_command.md`, "Incomplete command lines" |
+| Extra arguments after the options, and `--` | `README_command.md`, "Extra arguments and `--`" |
 | A command that forwards its arguments to another program | `README_command.md`, "Pass-through commands" |
 | Option values from a configuration file | Skill `config-options`, `references/configuration-files.md` |
 

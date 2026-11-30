@@ -2,16 +2,21 @@
 
 # Config
 
-The config package is a significant extension to the args package and enables
+The config package is a modern replacement of the args package and enables
 typed options, environment variables and configuration files as input, and
 better error reporting.
 
+**As of 1.0.0, config comes with the new Config command framework!**
+
 ## New command framework!
 
-As of 1.0.0, the new Config command framework is released!
-
 It has a lot of API similarity with the legacy `args` package's CommandRunner and
-Command, but it has been redesigned and rewritten from scratch.
+Command, but it has been redesigned and rewritten from scratch to make these
+features possible:
+- Built-in, strongly typed, customizable and universal completion
+- Improved usage content and customizable usage formatting
+- Composition of common logic with commands via middlewares
+- Consistent and well-described error and exception behaviors
 
 ### New completion engine
 
@@ -57,9 +62,10 @@ Agentic skills for developing with this package are included. See:
 - [config-options](skills/config-options/SKILL.md)
 - [config-commands](skills/config-commands/SKILL.md)
 
-## Overview
+## Configuration overview
 
-The config library is a significant extension to the Dart args package.
+The config Configuration library is a modern replacement of ArgParser and
+ArgResults of the args package.
 
 The main features are:
 
