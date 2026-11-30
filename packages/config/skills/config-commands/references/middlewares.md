@@ -149,13 +149,11 @@ Middlewares.onBeforeRun((context) async {
 ```dart
 Middlewares.withHooks(
   onRun: (context) {
-    if (context.config.errors.isEmpty) {
-      final server = context.config.value(GlobalOption.server);
-      context.provider.store(createApiClient(server));
-    }
+    final server = context.config.value(GlobalOption.server);
+    context.provider.store(createApiClient(server));
     return context;
   },
-  onFinally: (context) => context.provider.maybeFetch<ApiClient>()?.close(),
+  onFinally: (context) => context.provider.fetch<ApiClient>().close(),
 ),
 ```
 
