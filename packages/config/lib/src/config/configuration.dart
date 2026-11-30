@@ -333,9 +333,6 @@ class Configuration<O extends OptionDefinition> {
     _errors.addAll(parsedArgs?.parseErrors ?? []);
 
     final posArgs = (parsedArgs?.rest ?? []).iterator;
-    // The options without a position are resolved first, in declaration
-    // order, so that an option can depend on the options declared before it.
-    // This needs a stable sort, which List.sort is not.
     final orderedOpts = _options.toList();
     mergeSort(
       orderedOpts,
