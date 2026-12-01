@@ -85,9 +85,18 @@ Choose the guard by what the middleware does:
 | The middleware | Guard |
 |---|---|
 | Stores an object that commands or option completers read. No output, no prompt. | None |
-| Reads a mandatory option | `if (context.config.errors.isEmpty)` around the read. On the incomplete command lines of help, action options, and completion, the option may be missing, and reading it throws an `InvalidParseStateError`. |
+| Reads option values from a configuration | Fetch the `CommandLineRun` that the runner stored on the provider, and skip the read when `run.hasUsageErrors`. |
+| Reads option values, and option completers read the object that it stores | Skip the read unless `context.config.errors.isEmpty`. That covers the options of its own command, so the object is also there while `--project <TAB>` is completed, when `run.hasUsageErrors` is true. |
 | Writes output, prompts, or does slow work | Returns at once when `context.runMode == CommandRunMode.completion`. Stdout carries the completion response then. |
 | Applies when a command of the application runs: a login check, an update check, timing | `executedCommand(context)` below |
+
+The `CommandLineRun` describes the command line of the run:
+
+| Getter | True when |
+|---|---|
+| `hasUsageErrors` | A configuration on the line has an error. Reading that option throws an `InvalidParseStateError`. A run starts with errors in two cases: a command or action option that accepts a partial command line is missing a mandatory value, and a completion request for an option value. In completion, an option that is completed as a separate word, as in `--url <TAB>`, has no value yet, and that is an error. |
+| `isPartial` | A mandatory option, a mandatory group, or a required subcommand was left out. Outside completion it is the same as `hasUsageErrors`. |
+| `isHelp` | `--help` or the `help` command runs, also on a complete line. A middleware that leaves help alone checks it in addition. |
 
 `executedCommand` needs a base class for the commands of the application:
 
@@ -100,24 +109,13 @@ abstract class AppCommand<O extends OptionDefinition>
   bool get requireLogin => true;
 }
 
-/// Whether an action option, such as `--help`, runs instead of a command.
-bool runsActionOption<T>(CommandContext<OptionDefinition, T> context) {
-  CommandContext<OptionDefinition, T>? current = context.root();
-  while (current != null) {
-    if (current.specifiedActionOption != null) return true;
-    current = current.next;
-  }
-  return false;
-}
-
 /// The application command that this run executes, or null when the run
 /// prints help, runs an action option, or serves a completion request.
 AppCommand? executedCommand<T>(CommandContext<OptionDefinition, T> context) {
-  if (context.runMode == CommandRunMode.completion ||
-      runsActionOption(context)) {
-    return null;
-  }
-  return switch (context.leaf().command) {
+  if (context.runMode == CommandRunMode.completion) return null;
+  final run = context.provider.fetch<CommandLineRun>();
+  if (run.actionOption != null) return null;
+  return switch (run.command) {
     final AppCommand command => command,
     _ => null,
   };
@@ -136,7 +134,7 @@ Middlewares.onBeforeRun((context) async {
 }),
 ```
 
-`specifiedActionOption` covers one context, so `runsActionOption` walks the chain.
+The `CommandLineRun` names what runs: `actionOption` when an action option such as `--help` runs, and otherwise `command`, the last command on the line.
 
 ## Objects of one run
 
@@ -149,11 +147,13 @@ Middlewares.onBeforeRun((context) async {
 ```dart
 Middlewares.withHooks(
   onRun: (context) {
+    final run = context.provider.fetch<CommandLineRun>();
+    if (run.hasUsageErrors) return context;
     final server = context.config.value(GlobalOption.server);
     context.provider.store(createApiClient(server));
     return context;
   },
-  onFinally: (context) => context.provider.fetch<ApiClient>().close(),
+  onFinally: (context) => context.provider.maybeFetch<ApiClient>()?.close(),
 ),
 ```
 

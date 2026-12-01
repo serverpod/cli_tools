@@ -449,7 +449,8 @@ final db = CommandImpl.branch<DbOption, int>(
   middlewares: [
     Middlewares.withHooks(
       onRun: (final context) {
-        if (context.config.errors.isEmpty) {
+        final run = context.provider.fetch<CommandLineRun>();
+        if (!run.hasUsageErrors) {
           final url = context.config.value(DbOption.url);
           context.provider.store(Database(url));
         }
@@ -469,7 +470,7 @@ or closed:
 final database = context.provider.fetch<Database>();
 ```
 
-(The check of `errors` is explained in
+(The check of `hasUsageErrors` is explained in
 [When middlewares run](#when-middlewares-run).)
 
 #### Hooks
@@ -527,10 +528,18 @@ Objects that exist before the run can be passed in by the caller:
 await runner.run(args, provider: ContextProvider()..store<Logger>(logger));
 ```
 
+The runner stores a `CommandLineRun` there before the middlewares run. It
+says which command or action option will run, and whether the command line
+has errors, is partial, or asks for help.
+
 #### When middlewares run
 
-Middlewares run in the execution phase, so no middleware runs for a command
-line with a usage error.
+Middlewares run in the execution phase. A command line and its middlewares
+run only when the configuration has no errors. The exception is a command or
+an action option whose `acceptsPartialCommandLine` is true: a missing
+mandatory value or subcommand is ignored and the run still starts, while any
+other error is still reported and prevents the run. Completing an option
+value also runs the middlewares while errors remain on the contexts.
 
 The middlewares of the runner run for every valid command line, and not only
 for the commands of the application. They also run for `--help`,
@@ -540,9 +549,25 @@ run for some of these. A middleware has to take that into account:
 
 | If the middleware | Then |
 |---|---|
-| Reads a mandatory option | Check `context.config.errors.isEmpty` first. For help, action options, and completion the command line may be [incomplete](#incomplete-command-lines), and reading an option that has an error throws an `InvalidParseStateError`. |
+| Reads option values from a configuration | Skip the read when `hasUsageErrors` of the `CommandLineRun` is true. Reading an option that has an error throws an `InvalidParseStateError`. |
 | Prints, prompts, or does slow work | Skip it when `context.runMode == CommandRunMode.completion`. Standard output then carries the completion response. |
-| Applies only when a command of the application runs, such as a login check or analytics | Also skip it when an action option runs (`specifiedActionOption` of a context on the line is non-null), and when `context.leaf().command` is not one of the application's commands. |
+| Applies only when a command of the application runs, such as a login check or analytics | Also skip it when an action option runs (`actionOption` of the `CommandLineRun` is non-null), and when its `command` is not one of the application's commands. |
+
+The `CommandLineRun` on the provider has what these guards need:
+
+- `command` is the command that runs. `actionOption` is non-null when an
+  action option such as `--help` runs in its place.
+- `hasUsageErrors` is true when a configuration on the line has an error. In a
+  run, that is an [incomplete](#incomplete-command-lines) line. In
+  completion it is any error, including the missing value of an option that
+  is being completed as a separate word, as in `--url <TAB>`. A middleware
+  whose stored object is read by option completers checks
+  `context.config.errors.isEmpty` instead. That covers the options of its
+  own command, so the object is also there during such a completion.
+- `isPartial` is true when a mandatory value was left out. Outside completion
+  it is the same as `hasUsageErrors`.
+- `isHelp` is true for `--help` and the `help` command, also when the line
+  is complete. A middleware that leaves help alone checks it in addition.
 
 The reference [middlewares.md](skills/config-commands/references/middlewares.md)
 of the config-commands skill has the complete table of which command lines
@@ -916,8 +941,12 @@ It is true by default for action options and for the built-in `help` command,
 and false for commands. A command opts in by overriding the getter.
 
 The ignored errors stay on `context.config.errors`. Reading an option that has
-an error throws an `InvalidParseStateError`, which is why a middleware that
-reads a mandatory option checks the errors first.
+an error throws an `InvalidParseStateError`.
+
+The `CommandLineRun` that the runner stores before the middlewares run
+records this: its `isPartial` and `hasUsageErrors` are true when one of those
+ignored values was left out. See
+[When middlewares run](#when-middlewares-run).
 
 ### Extra arguments and `--`
 

@@ -191,7 +191,8 @@ final db = CommandImpl.branch<DbOption, int>(
   middlewares: [
     Middlewares.withHooks(
       onRun: (context) {
-        if (context.config.errors.isEmpty) {
+        final run = context.provider.fetch<CommandLineRun>();
+        if (!run.hasUsageErrors) {
           final url = context.config.value(DbOption.url);
           context.provider.store(Database(url));
         }
@@ -206,7 +207,7 @@ final db = CommandImpl.branch<DbOption, int>(
 
 The middlewares of the runner also run when no command of the application runs: for `--help`, `help <command>`, an action option, the built-in `completion` command, and a completion request for an option value. Those of a branch command run for some of these. Two rules follow:
 
-- **Incomplete command lines.** For help, action options, and completion, a mandatory option may be missing, such as `--url` of `db` above. Reading an option that has an error throws an `InvalidParseStateError`. A middleware that reads a mandatory option checks `context.config.errors.isEmpty` first.
+- **Reading a configuration.** A run starts with configuration errors in two cases: a command or action option that accepts a partial command line is missing a mandatory value, such as `--url` of `db` above, and a completion request for an option value. Reading an option that has an error throws an `InvalidParseStateError`. The runner stores a `CommandLineRun` on the provider before the middlewares run. Skip the read when its `hasUsageErrors` is true. A middleware whose stored object is read by option completers checks `context.config.errors.isEmpty` instead, as [middlewares.md](references/middlewares.md#reach-and-guards) explains.
 - **Work that is meant for a command.** A check, a prompt, an output, or a network call that belongs to the run of a command needs a guard.
 
 [middlewares.md](references/middlewares.md) has the guards, the other forms, and the order.
