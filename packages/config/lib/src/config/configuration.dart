@@ -285,13 +285,26 @@ class Configuration<O extends OptionDefinition> {
   }
 
   /// Returns the source type of the given option's value.
+  ///
+  /// Throws [ArgumentError] if the option is unknown.
   ValueSourceType valueSourceType(final O option) {
     final resolution = _getOptionResolution(option);
 
     return resolution.source;
   }
 
-  OptionResolutionImpl _getOptionResolution<V>(
+  /// Returns the error message for the given option's value, if any.
+  ///
+  /// If non-null, accessing the option's value will throw an [InvalidParseStateError].
+  ///
+  /// Throws [ArgumentError] if the option is unknown.
+  String? error(final O option) {
+    final resolution = _lookupOptionResolution(option);
+
+    return resolution.error;
+  }
+
+  OptionResolutionImpl _lookupOptionResolution<V>(
     final OptionDefinition<V> option,
   ) {
     if (!_options.contains(option)) {
@@ -308,6 +321,14 @@ class Configuration<O extends OptionDefinition> {
         'Out-of-order dependency on not-yet-resolved ${option.qualifiedString()}',
       );
     }
+
+    return resolution;
+  }
+
+  OptionResolutionImpl _getOptionResolution<V>(
+    final OptionDefinition<V> option,
+  ) {
+    final resolution = _lookupOptionResolution(option);
 
     if (resolution.error != null) {
       throw InvalidParseStateError(

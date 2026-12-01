@@ -259,6 +259,16 @@ class CommandRunner<O extends OptionDefinition, T>
   /// The caller may provide a [ContextProvider], otherwise a default, empty
   /// one is created and used.
   ///
+  /// Before the command line and its middlewares run, the resolved
+  /// [CommandLineRun] is stored on the provider. It says which command or
+  /// action option will run and whether the command line has errors / is partial.
+  ///
+  /// Note: A command line is only run if configuration errors are absent.
+  /// An exception is runnables for which [acceptsPartialCommandLine] is true,
+  /// where missing mandatory values / subcommands are ignored (but other errors
+  /// are still reported and prevent the run). Another exception is running in
+  /// completion mode which runs middlewares but not the runnable.
+  ///
   /// Returns the result of the nested middleware chain for the commands on
   /// the command line. Each ancestor's middleware wraps the commands that
   /// follow it. Only the last command's [run] is invoked. When every

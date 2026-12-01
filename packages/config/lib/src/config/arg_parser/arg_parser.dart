@@ -5,6 +5,7 @@ export 'command_definition.dart';
 export 'parser.dart'
     show
         ArgParseResult,
+        missingOptionValueErrorPrefix,
         scanAndParseArgs,
         scanAndParseCommands,
         subcommandRequiredErrorPrefix,

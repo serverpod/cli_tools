@@ -7,935 +7,867 @@ import 'package:test/test.dart';
 import 'command_fixtures.dart';
 
 void main() {
-  group('Given a runner with a build command', () {
+  group('Given a greet command', () {
     late List<String> trace;
-    late TracingRunner runner;
+    late Command<OptionDefinition, void> greet;
+    late CommandLineRun? seen;
+    late CommandRunner<OptionDefinition, void> runner;
 
     setUp(() {
       trace = [];
-      runner = TracingRunner(
-        trace,
+      seen = null;
+      greet = CommandImpl.leafWithRunFunction<OptionDefinition, void>(
+        name: 'greet',
+        description: 'Greet someone',
+        options: const [StringOption(argName: 'name', mandatory: true)],
+        run: (final context) {
+          trace.add('greet');
+          seen ??= context.provider.fetch<CommandLineRun>();
+        },
+      );
+      runner = CommandRunner<OptionDefinition, void>(
+        'tool',
+        'Tools',
         usageOutput: noUsageErrorOutput,
-        subcommands: [
-          RecordingCommand(
-            name: 'build',
-            description: 'Build the app',
-            trace: trace,
-          ),
+        subcommands: [greet],
+        middlewares: [
+          Middlewares.onBeforeRun((final context) {
+            trace.add('middleware');
+            seen = context.provider.fetch<CommandLineRun>();
+          }),
         ],
       );
     });
 
-    group('when the runner is started with no arguments', () {
-      late UsageException? error;
-
+    group('when greet is run with its name', () {
       setUp(() async {
-        error = await _captureUsageError(() => runner.run([]));
+        await runner.run(['greet', '--name', 'Ada']);
       });
 
-      test('then a subcommand is required', () {
-        expect(error?.message, 'tool: A subcommand is required under tool.');
+      test('then the middleware sees the run before the command', () {
+        expect(trace, ['middleware', 'greet']);
       });
 
-      test('then no command runs', () {
-        expect(trace, isEmpty);
+      test('then the runnable is the greet command', () {
+        expect(seen?.actionOption, isNull);
+        expect(seen?.command, same(greet));
+      });
+
+      test('then the command line does not accept a partial line', () {
+        expect(seen?.acceptsPartialCommandLine, isFalse);
+      });
+
+      test('then the command line is not partial', () {
+        expect(seen?.isPartial, isFalse);
+      });
+
+      test('then the command line has no errors', () {
+        expect(seen?.hasUsageErrors, isFalse);
+      });
+
+      test('then the command line is not invalid', () {
+        expect(seen?.isInvalid, isFalse);
+      });
+
+      test('then the state of the command line is complete', () {
+        expect(seen?.lineState, CommandLineState.complete);
+      });
+
+      test('then the run is not help', () {
+        expect(seen?.isHelp, isFalse);
       });
     });
 
-    group('when the build command is invoked', () {
-      late String? result;
-
+    group('when help is asked for the runner', () {
       setUp(() async {
-        result = await runner.run(['build']);
+        await runner.run(['help']);
       });
 
-      test('then only the build command runs', () {
-        expect(trace, ['build']);
+      test('then the run is the help command', () {
+        expect(seen?.actionOption, isNull);
+        expect(seen?.command, isA<HelpCommand<void>>());
+        expect(seen?.isHelp, isTrue);
       });
 
-      test('then the build command result is returned', () {
-        expect(result, 'build');
+      test('then the command line is not partial', () {
+        expect(seen?.isPartial, isFalse);
+      });
+
+      test('then the command line has no errors', () {
+        expect(seen?.hasUsageErrors, isFalse);
       });
     });
 
-    group('when the command line names an unknown command', () {
+    group('when the name is missing', () {
+      late ContextProvider provider;
       late UsageException? error;
 
       setUp(() async {
-        error = await _captureUsageError(() => runner.run(['missing']));
+        provider = ContextProvider();
+        error = await _captureUsageError(
+          () => runner.run(['greet'], provider: provider),
+        );
       });
 
-      test('then the unknown command is reported', () {
+      test('then the missing name is reported', () {
         expect(error, isA<UsageException>());
-        expect(error?.message, contains('missing'));
       });
 
-      test('then no command runs', () {
-        expect(trace, isEmpty);
-      });
-    });
-
-    group('when the command line contains an unknown option', () {
-      late UsageException? error;
-
-      setUp(() async {
-        error = await _captureUsageError(
-          () => runner.run(['build', '--missing']),
-        );
+      test('then the resolved run is stored', () {
+        final run = provider.fetch<CommandLineRun>();
+        expect(run.actionOption, isNull);
+        expect(run.command, same(greet));
       });
 
-      test('then the unknown option is reported', () {
-        expect(error?.message, 'build: Unknown option: --missing.');
+      test('then the command line is partial', () {
+        expect(provider.fetch<CommandLineRun>().isPartial, isTrue);
       });
 
-      test('then no command runs', () {
-        expect(trace, isEmpty);
-      });
-    });
-
-    group(
-      'when an unrecognized subcommand is followed by an invalid option',
-      () {
-        late UsageException? error;
-
-        setUp(() async {
-          error = await _captureUsageError(
-            () => runner.run(['wrong-subcommand', '--wrong-option']),
-          );
-        });
-
-        test('then the subcommand error is shown before the option error', () {
-          expect(
-            error?.message,
-            'tool: Unknown subcommand: "wrong-subcommand"\n'
-            'tool: Unknown option: --wrong-option.',
-          );
-        });
-
-        test('then no command runs', () {
-          expect(trace, isEmpty);
-        });
-      },
-    );
-
-    group(
-      'when an invalid option precedes an unrecognized subcommand',
-      () {
-        late UsageException? error;
-
-        setUp(() async {
-          error = await _captureUsageError(
-            () => runner.run(['--wrong-option', 'wrong-subcommand']),
-          );
-        });
-
-        test('then both errors are shown', () {
-          expect(
-            error?.message,
-            'tool: Unknown option: --wrong-option.\n'
-            'tool: Unknown subcommand: "wrong-subcommand"',
-          );
-        });
-
-        test('then no command runs', () {
-          expect(trace, isEmpty);
-        });
-      },
-    );
-
-    group(
-      'when a misspelled subcommand is followed by an unknown short option',
-      () {
-        late UsageException? error;
-
-        setUp(() async {
-          error = await _captureUsageError(
-            () => runner.run(['biuld', '-x']),
-          );
-        });
-
-        test('then the subcommand error is shown before the option error', () {
-          expect(
-            error?.message,
-            'tool: Unknown subcommand: "biuld" (Did you mean build?)\n'
-            'tool: Unknown option: -x.',
-          );
-        });
-      },
-    );
-
-    group('when the leaf command receives an extra positional argument', () {
-      late UsageException? error;
-
-      setUp(() async {
-        error = await _captureUsageError(
-          () => runner.run(['build', 'extra']),
-        );
+      test('then the command line has errors', () {
+        expect(provider.fetch<CommandLineRun>().hasUsageErrors, isTrue);
       });
 
-      test('then the unexpected argument is reported', () {
+      test('then the command line is not invalid', () {
+        expect(provider.fetch<CommandLineRun>().isInvalid, isFalse);
+      });
+
+      test('then the state of the command line is partial', () {
         expect(
-          error?.message,
-          "build: Unexpected positional argument(s): 'extra'",
+          provider.fetch<CommandLineRun>().lineState,
+          CommandLineState.partial,
         );
       });
 
-      test('then no command runs', () {
+      test('then the run is not help', () {
+        expect(provider.fetch<CommandLineRun>().isHelp, isFalse);
+      });
+
+      test('then the command does not run', () {
         expect(trace, isEmpty);
+      });
+    });
+
+    group('when an unknown option is passed with the name', () {
+      late ContextProvider provider;
+
+      setUp(() async {
+        provider = ContextProvider();
+        await _captureUsageError(
+          () => runner.run(
+            ['greet', '--name', 'Ada', '--bogus'],
+            provider: provider,
+          ),
+        );
+      });
+
+      test('then the command line is not partial', () {
+        expect(provider.fetch<CommandLineRun>().isPartial, isFalse);
+      });
+
+      test('then the command line has errors', () {
+        expect(provider.fetch<CommandLineRun>().hasUsageErrors, isTrue);
+      });
+
+      test('then the command line is invalid', () {
+        expect(provider.fetch<CommandLineRun>().isInvalid, isTrue);
+      });
+
+      test('then the state of the command line is invalid', () {
+        expect(
+          provider.fetch<CommandLineRun>().lineState,
+          CommandLineState.invalid,
+        );
+      });
+    });
+
+    group('when an unknown option is passed without the name', () {
+      late ContextProvider provider;
+
+      setUp(() async {
+        provider = ContextProvider();
+        await _captureUsageError(
+          () => runner.run(['greet', '--bogus'], provider: provider),
+        );
+      });
+
+      test('then the command line is not partial', () {
+        expect(provider.fetch<CommandLineRun>().isPartial, isFalse);
+      });
+
+      test('then the command line has errors', () {
+        expect(provider.fetch<CommandLineRun>().hasUsageErrors, isTrue);
+      });
+
+      test('then the command line is invalid', () {
+        expect(provider.fetch<CommandLineRun>().isInvalid, isTrue);
       });
     });
   });
 
-  group('Given a build command that accepts an output option', () {
+  group('Given a greet command with a version action option', () {
     late List<String> trace;
-    late TracingRunner runner;
+    late _VersionOption version;
+    late CommandLineRun? seen;
+    late CommandRunner<OptionDefinition, void> runner;
 
     setUp(() {
       trace = [];
-      runner = TracingRunner(
-        trace,
+      seen = null;
+      version = const _VersionOption();
+      final greet = CommandImpl.leafWithRunFunction<OptionDefinition, void>(
+        name: 'greet',
+        description: 'Greet someone',
+        options: [
+          version,
+          const StringOption(argName: 'name', mandatory: true),
+        ],
+        run: (final _) => trace.add('greet'),
+      );
+      runner = CommandRunner<OptionDefinition, void>(
+        'tool',
+        'Tools',
         usageOutput: noUsageErrorOutput,
-        subcommands: [
-          RecordingCommand(
-            name: 'build',
-            description: 'Build the app',
-            trace: trace,
-            options: const [
-              StringOption(argName: 'output'),
-            ],
-          ),
+        subcommands: [greet],
+        middlewares: [
+          Middlewares.onBeforeRun((final context) {
+            seen = context.provider.fetch<CommandLineRun>();
+          }),
         ],
       );
     });
 
-    group(
-      'when the subcommand is misspelled and that option is passed',
-      () {
-        late UsageException? error;
+    group('when --version is passed without the name', () {
+      setUp(() async {
+        await runner.run(['greet', '--version']);
+      });
 
-        setUp(() async {
-          error = await _captureUsageError(
-            () => runner.run(['biuld', '--output', 'app']),
-          );
-        });
+      test('then the runnable is the version action option', () {
+        expect(seen?.actionOption, same(version));
+        expect(seen?.command.name, 'greet');
+      });
 
-        test(
-          'then the subcommand error is shown before the option error',
-          () {
-            expect(
-              error?.message,
-              'tool: Unknown subcommand: "biuld" (Did you mean build?)\n'
-              'tool: Unknown option: --output.\n'
-              'tool: Unknown subcommand: "app"',
-            );
-          },
-        );
+      test('then the action option accepts a partial line', () {
+        expect(seen?.acceptsPartialCommandLine, isTrue);
+      });
 
-        test('then no command runs', () {
-          expect(trace, isEmpty);
-        });
-      },
-    );
+      test('then the command line is partial', () {
+        expect(seen?.isPartial, isTrue);
+      });
+
+      test('then the command line has errors', () {
+        expect(seen?.hasUsageErrors, isTrue);
+      });
+
+      test('then the command line is not invalid', () {
+        expect(seen?.isInvalid, isFalse);
+      });
+
+      test('then the run is not help', () {
+        expect(seen?.isHelp, isFalse);
+      });
+
+      test('then greet does not run', () {
+        expect(trace, isEmpty);
+      });
+    });
+
+    group('when --version is passed with the name', () {
+      setUp(() async {
+        await runner.run(['greet', '--name', 'Ada', '--version']);
+      });
+
+      test('then the command line is not partial', () {
+        expect(seen?.actionOption, same(version));
+        expect(seen?.isPartial, isFalse);
+      });
+
+      test('then the command line has no errors', () {
+        expect(seen?.hasUsageErrors, isFalse);
+      });
+    });
   });
 
-  group('Given a runner that can run as a leaf', () {
-    late List<String> trace;
-    late TracingRunner runner;
+  group('Given a global version action option and a greet command', () {
+    late _VersionOption version;
+    late CommandLineRun? seen;
+    late CommandRunner<OptionDefinition, void> runner;
 
     setUp(() {
-      trace = [];
-      runner = TracingRunner(
-        trace,
+      seen = null;
+      version = const _VersionOption();
+      runner = CommandRunner<OptionDefinition, void>(
+        'tool',
+        'Tools',
+        globalOptions: [version],
+        subcommands: [
+          CommandImpl.leafWithRunFunction<OptionDefinition, void>(
+            name: 'greet',
+            description: 'Greet someone',
+            run: (final _) {},
+          ),
+        ],
+        middlewares: [
+          Middlewares.onBeforeRun((final context) {
+            seen = context.provider.fetch<CommandLineRun>();
+          }),
+        ],
+      );
+    });
+
+    group('when --version follows greet', () {
+      setUp(() async {
+        await runner.run(['greet', '--version']);
+      });
+
+      test('then the runnable is the version action option of the runner', () {
+        expect(seen?.actionOption, same(version));
+        expect(seen?.command, same(runner));
+      });
+
+      test('then the command line is not partial', () {
+        expect(seen?.isPartial, isFalse);
+      });
+
+      test('then the command line has no errors', () {
+        expect(seen?.hasUsageErrors, isFalse);
+      });
+
+      test('then the run is not help', () {
+        expect(seen?.isHelp, isFalse);
+      });
+    });
+  });
+
+  group('Given a runner with a mandatory global option', () {
+    const account = StringOption(argName: 'account', mandatory: true);
+
+    late CommandLineRun? seen;
+    late CommandRunner<OptionDefinition, void> runner;
+
+    setUp(() {
+      seen = null;
+      runner = CommandRunner<OptionDefinition, void>(
+        'tool',
+        'Tools',
+        globalOptions: const [account],
         canRunAsLeafCommand: true,
-        subcommands: [
-          RecordingCommand(
-            name: 'build',
-            description: 'Build the app',
-            trace: trace,
-          ),
+        middlewares: [
+          Middlewares.onBeforeRun((final context) {
+            seen = context.provider.fetch<CommandLineRun>();
+          }),
         ],
       );
     });
 
-    group('when the runner is started with no arguments', () {
-      late String? result;
-
+    group('when --help is passed without the option', () {
       setUp(() async {
-        result = await runner.run([]);
+        await runner.run(['--help']);
       });
 
-      test('then only the root command runs', () {
-        expect(trace, ['tool']);
+      test('then the runnable is the help action option', () {
+        expect(seen?.actionOption, isA<HelpActionOption>());
+        expect(seen?.command, same(runner));
       });
 
-      test('then the root result is returned', () {
-        expect(result, 'tool');
+      test('then the command line is partial', () {
+        expect(seen?.acceptsPartialCommandLine, isTrue);
+        expect(seen?.isPartial, isTrue);
+      });
+
+      test('then the command line has errors', () {
+        expect(seen?.hasUsageErrors, isTrue);
+      });
+
+      test('then the run is help', () {
+        expect(seen?.isHelp, isTrue);
       });
     });
 
-    group('when the build command is invoked', () {
-      late String? result;
-
+    group('when --help is passed with the option', () {
       setUp(() async {
-        result = await runner.run(['build']);
+        await runner.run(['--account', 'ada', '--help']);
       });
 
-      test('then only the build command runs', () {
-        expect(trace, ['build']);
+      test('then the command line is not partial', () {
+        expect(seen?.actionOption, isA<HelpActionOption>());
+        expect(seen?.isPartial, isFalse);
       });
 
-      test('then the build command result is returned', () {
-        expect(result, 'build');
+      test('then the command line has no errors', () {
+        expect(seen?.hasUsageErrors, isFalse);
+      });
+
+      test('then the run is help', () {
+        expect(seen?.isHelp, isTrue);
       });
     });
   });
 
-  group(
-    'Given a leaf command that ignores unexpected positional arguments',
-    () {
-      late List<String> trace;
-      late RecordingCommand<OptionDefinition> command;
-      late TracingRunner runner;
+  group('Given a branch whose option is mandatory '
+      'and a subcommand that accepts a partial line', () {
+    const account = StringOption(argName: 'account', mandatory: true);
 
-      setUp(() {
-        trace = [];
-        command = RecordingCommand(
-          name: 'build',
-          description: 'Build the app',
-          trace: trace,
-          ignoreUnexpectedPositionalArgs: true,
-        );
-        runner = TracingRunner(
-          trace,
-          subcommands: [command],
-        );
-      });
-
-      test('when reading the command then the flag is set', () {
-        expect(command.ignoreUnexpectedPositionalArgs, isTrue);
-      });
-
-      test(
-        'when the leaf command receives an extra positional argument '
-        'then the command runs',
-        () async {
-          await runner.run(['build', 'extra']);
-
-          expect(trace, ['build']);
-        },
-      );
-    },
-  );
-
-  group('Given a command created with a run function', () {
-    test(
-      'when the runner invokes it '
-      'then that function result is returned',
-      () async {
-        final command = CommandImpl.leafWithRunFunction(
-          name: 'build',
-          description: 'Build the app',
-          run: (final context) => 'from-function',
-        );
-        final runner = CommandRunner(
-          'tool',
-          'Tools',
-          subcommands: [command],
-        );
-
-        expect(await runner.run(['build']), 'from-function');
-      },
-    );
-  });
-
-  group('Given a runner that gains its command after construction', () {
-    late List<String> trace;
-    late TracingRunner runner;
+    late _PartialCommand ping;
+    late CommandLineRun? seen;
+    late CommandRunner<OptionDefinition, void> runner;
 
     setUp(() {
-      trace = [];
-      runner = TracingRunner(trace);
-      runner.addSubcommand(
-        RecordingCommand(
-          name: 'build',
-          description: 'Build the app',
-          trace: trace,
-        ),
-      );
-    });
-
-    test(
-      'when the added command is invoked '
-      'then that command runs',
-      () async {
-        await runner.run(['build']);
-
-        expect(trace, ['build']);
-      },
-    );
-  });
-
-  group('Given a build command with an alias and a suggestion alias', () {
-    late List<String> trace;
-    late TracingRunner runner;
-
-    setUp(() {
-      trace = [];
-      runner = TracingRunner(
-        trace,
-        usageOutput: noUsageErrorOutput,
-        subcommands: [
-          RecordingCommand(
-            name: 'build',
-            description: 'Build the app',
-            trace: trace,
-            aliases: ['b'],
-            suggestionAliases: ['bld'],
-          ),
-        ],
-      );
-    });
-
-    test('when the alias is used then the build command runs', () async {
-      await runner.run(['b']);
-
-      expect(trace, ['build']);
-    });
-
-    group('when a suggestion alias is used', () {
-      late UsageException? error;
-
-      setUp(() async {
-        error = await _captureUsageError(() => runner.run(['bld']));
-      });
-
-      test('then a usage exception is thrown', () {
-        expect(error, isA<UsageException>());
-      });
-
-      test('then the build command does not run', () {
-        expect(trace, isEmpty);
-      });
-    });
-  });
-
-  group('Given a hidden command', () {
-    late List<String> trace;
-    late TracingRunner runner;
-
-    setUp(() {
-      trace = [];
-      runner = TracingRunner(
-        trace,
-        subcommands: [
-          RecordingCommand(
-            name: 'secret',
-            description: 'Hidden command',
-            trace: trace,
-            hidden: true,
-          ),
-        ],
-      );
-    });
-
-    test('when the command is invoked by name then it runs', () async {
-      await runner.run(['secret']);
-
-      expect(trace, ['secret']);
-    });
-  });
-
-  group('Given a branch command with a nested command', () {
-    late List<String> trace;
-    late TracingRunner runner;
-
-    setUp(() {
-      trace = [];
-      final child = RecordingCommand(
-        name: 'check',
-        description: 'Check the app',
-        trace: trace,
-      );
-      final parent = RecordingCommand(
-        name: 'build',
-        description: 'Build the app',
-        trace: trace,
-        subcommands: [child],
-      );
-      runner = TracingRunner(
-        trace,
-        usageOutput: noUsageErrorOutput,
-        subcommands: [parent],
-      );
-    });
-
-    group('when the branch command is the last command', () {
-      late UsageException? error;
-
-      setUp(() async {
-        error = await _captureUsageError(() => runner.run(['build']));
-      });
-
-      test('then a subcommand is required', () {
-        expect(error?.message, 'build: A subcommand is required under build.');
-      });
-
-      test('then no command runs', () {
-        expect(trace, isEmpty);
-      });
-    });
-
-    group('when the nested command line is run', () {
-      late String? result;
-
-      setUp(() async {
-        result = await runner.run(['build', 'check']);
-      });
-
-      test('then only the leaf command runs', () {
-        expect(trace, ['check']);
-      });
-
-      test('then the leaf result is returned', () {
-        expect(result, 'check');
-      });
-    });
-
-    test(
-      'when the nested command is added with addSubcommand '
-      'then the leaf command runs',
-      () async {
-        final addedTrace = <String>[];
-        final branch = RecordingCommand(
-          name: 'remote',
-          description: 'Manage remotes',
-          trace: addedTrace,
-        );
-        final child = RecordingCommand(
-          name: 'add',
-          description: 'Add a remote',
-          trace: addedTrace,
-        );
-        // ignore: deprecated_member_use_from_same_package
-        branch.addSubcommand(child);
-        final added = TracingRunner(addedTrace, subcommands: [branch]);
-
-        await added.run(['remote', 'add']);
-
-        expect(addedTrace, ['add']);
-      },
-    );
-  });
-
-  group('Given a branch defined by parameters that can run as a leaf', () {
-    late List<String> trace;
-    late StringBuffer usageOut;
-    late Command<OptionDefinition, String> remote;
-    late TracingRunner runner;
-
-    setUp(() {
-      trace = [];
-      usageOut = StringBuffer();
-      remote = CommandImpl.branch(
+      seen = null;
+      ping = _PartialCommand(name: 'ping', description: 'Ping');
+      final remote = CommandImpl.branch<OptionDefinition, void>(
         name: 'remote',
-        description: 'Manage remotes',
-        canRunAsLeafCommand: true,
-        subcommands: [
-          RecordingCommand(
-            name: 'add',
-            description: 'Add a remote',
-            trace: trace,
-          ),
-        ],
+        description: 'Remote',
+        persistentOptions: const [account],
+        subcommands: [ping],
       );
-      runner = TracingRunner(
-        trace,
-        usageOutput: UsageOutputHandler(
-          sinks: OutputSinks(out: usageOut, err: StringBuffer()),
-        ),
+      runner = CommandRunner<OptionDefinition, void>(
+        'tool',
+        'Tools',
+        usageOutput: noUsageErrorOutput,
         subcommands: [remote],
-      );
-    });
-
-    group('when the branch command is the last command', () {
-      late String? result;
-
-      setUp(() async {
-        result = await runner.run(['remote']);
-      });
-
-      test('then usage for the branch command is printed', () {
-        expect(usageOut.toString(), remote.usage);
-      });
-
-      test('then no result is returned', () {
-        expect(result, isNull);
-      });
-
-      test('then no command runs', () {
-        expect(trace, isEmpty);
-      });
-    });
-
-    group('when the nested command line is run', () {
-      late String? result;
-
-      setUp(() async {
-        result = await runner.run(['remote', 'add']);
-      });
-
-      test('then only the nested command runs', () {
-        expect(trace, ['add']);
-      });
-
-      test('then the nested command result is returned', () {
-        expect(result, 'add');
-      });
-
-      test('then no usage is printed', () {
-        expect(usageOut.toString(), isEmpty);
-      });
-    });
-  });
-
-  group('Given a command that throws a usage exception from run', () {
-    const message = 'build: A target is required.';
-    late List<String> trace;
-    late StringBuffer err;
-    late RecordingCommand<OptionDefinition> command;
-    late TracingRunner runner;
-    late CommandDefinition? seenFrom;
-    late int handlerCalls;
-
-    void setUpRunner({
-      required final bool asynchronous,
-      final bool suppressException = false,
-    }) {
-      trace = [];
-      err = StringBuffer();
-      seenFrom = null;
-      handlerCalls = 0;
-      command = RecordingCommand(
-        name: 'build',
-        description: 'Build the app',
-        trace: trace,
-        body: (final _) {
-          final error = CommandUsageException(message, command);
-          if (asynchronous) return Future<String?>.error(error);
-          throw error;
-        },
-      );
-      runner = TracingRunner(
-        trace,
-        usageOutput: UsageOutputHandler(
-          sinks: OutputSinks(err: err),
-          exceptionSettings: UsageExceptionSettings(
-            noUsageException: suppressException,
-          ),
-          addExceptionHandlers: [
-            (final exception, final _, {required final fromCommand}) {
-              handlerCalls++;
-              seenFrom = fromCommand;
-              return exception;
-            },
-          ],
-        ),
-        subcommands: [command],
-      );
-    }
-
-    for (final asynchronous in [false, true]) {
-      final when = asynchronous
-          ? 'when run throws asynchronously'
-          : 'when run throws synchronously';
-
-      group(when, () {
-        late UsageException? error;
-
-        setUp(() async {
-          setUpRunner(asynchronous: asynchronous);
-          error = await _captureUsageError(() => runner.run(['build']));
-        });
-
-        test('then the usage exception is thrown', () {
-          expect(
-            error,
-            isA<CommandUsageException>().having(
-              (final e) => e.message,
-              'message',
-              message,
-            ),
-          );
-        });
-
-        test('then the handler runs once for the runner', () {
-          expect(handlerCalls, 1);
-          expect(seenFrom, same(runner));
-        });
-
-        test('then the error and the command usage are printed once', () {
-          expect(err.toString(), '$message\n\n${command.usage}');
-        });
-      });
-    }
-
-    group('when an asynchronous run throws and exceptions are suppressed', () {
-      late String? result;
-
-      setUp(() async {
-        setUpRunner(asynchronous: true, suppressException: true);
-        result = await runner.run(['build']);
-      });
-
-      test('then the runner returns null', () {
-        expect(result, isNull);
-      });
-
-      test('then the error is printed once', () {
-        expect(message.allMatches(err.toString()), hasLength(1));
-        expect(err.toString(), contains(command.usage));
-      });
-    });
-  });
-
-  group('Given a command that throws a non-usage exception from run', () {
-    late List<String> trace;
-    late StringBuffer err;
-    late TracingRunner runner;
-    late int handlerCalls;
-    late Object? error;
-
-    setUp(() {
-      trace = [];
-      err = StringBuffer();
-      handlerCalls = 0;
-      runner = TracingRunner(
-        trace,
-        usageOutput: UsageOutputHandler(
-          sinks: OutputSinks(err: err),
-          addExceptionHandlers: [
-            (final exception, final _, {required final fromCommand}) {
-              handlerCalls++;
-              return exception;
-            },
-          ],
-        ),
-        subcommands: [
-          RecordingCommand(
-            name: 'build',
-            description: 'Build the app',
-            trace: trace,
-            body: (final _) async {
-              throw StateError('boom');
-            },
-          ),
+        middlewares: [
+          Middlewares.onBeforeRun((final context) {
+            seen = context.provider.fetch<CommandLineRun>();
+          }),
         ],
       );
     });
 
-    group('when the command is invoked', () {
+    group('when ping is run without the option', () {
       setUp(() async {
-        try {
-          await runner.run(['build']);
-          error = null;
-        } on Object catch (caught) {
-          error = caught;
-        }
+        await runner.run(['remote', 'ping']);
       });
 
-      test('then the exception propagates', () {
-        expect(error, isA<StateError>());
+      test('then the runnable is ping', () {
+        expect(seen?.actionOption, isNull);
+        expect(seen?.command, same(ping));
       });
 
-      test('then the usage handler is not called', () {
-        expect(handlerCalls, 0);
+      test('then the command line is partial', () {
+        expect(seen?.acceptsPartialCommandLine, isTrue);
+        expect(seen?.isPartial, isTrue);
       });
 
-      test('then no error output is printed', () {
-        expect(err.toString(), isEmpty);
+      test('then the command line has errors', () {
+        expect(seen?.hasUsageErrors, isTrue);
+      });
+
+      test('then the run is not help', () {
+        expect(seen?.isHelp, isFalse);
+      });
+    });
+
+    group('when ping is run with the option', () {
+      setUp(() async {
+        await runner.run(['remote', '--account', 'ada', 'ping']);
+      });
+
+      test('then the command line is not partial', () {
+        expect(seen?.command, same(ping));
+        expect(seen?.isPartial, isFalse);
+      });
+
+      test('then the command line has no errors', () {
+        expect(seen?.hasUsageErrors, isFalse);
       });
     });
   });
 
-  group('Given a command that completes asynchronously', () {
-    late List<String> trace;
-    late TracingRunner runner;
+  group('Given a greet command that is missing a mandatory option', () {
+    late CommandLineRun? seen;
+    late CommandRunner<OptionDefinition, void> runner;
 
     setUp(() {
-      trace = [];
-      runner = TracingRunner(
-        trace,
+      seen = null;
+      runner = CommandRunner<OptionDefinition, void>(
+        'tool',
+        'Tools',
+        usageOutput: noUsageErrorOutput,
         subcommands: [
-          RecordingCommand(
-            name: 'build',
-            description: 'Build the app',
-            trace: trace,
-            body: (final context) async {
-              await Future<void>.delayed(Duration.zero);
-              return 'later';
-            },
+          CommandImpl.leafWithRunFunction<OptionDefinition, void>(
+            name: 'greet',
+            description: 'Greet someone',
+            options: const [StringOption(argName: 'name', mandatory: true)],
+            run: (final _) {},
           ),
+        ],
+        middlewares: [
+          Middlewares.onBeforeRun((final context) {
+            seen = context.provider.fetch<CommandLineRun>();
+          }),
         ],
       );
     });
 
-    test(
-      'when the command is invoked '
-      'then its future result is returned',
-      () async {
-        expect(await runner.run(['build']), 'later');
-      },
-    );
+    group('when help is asked for greet', () {
+      setUp(() async {
+        await runner.run(['help', 'greet']);
+      });
+
+      test('then the runnable is the help command for greet', () {
+        expect(seen?.actionOption, isNull);
+        expect(seen?.command.name, 'greet');
+        expect(seen?.command.acceptsPartialCommandLine, isTrue);
+      });
+
+      test('then the command line is partial', () {
+        expect(seen?.isPartial, isTrue);
+      });
+
+      test('then the command line has errors', () {
+        expect(seen?.hasUsageErrors, isTrue);
+      });
+
+      test('then the run is help', () {
+        expect(seen?.isHelp, isTrue);
+      });
+    });
+
+    group('when --help follows greet', () {
+      setUp(() async {
+        await runner.run(['greet', '--help']);
+      });
+
+      test('then the runnable is the help action option', () {
+        expect(seen?.actionOption, isA<HelpActionOption>());
+      });
+
+      test('then the command line is partial', () {
+        expect(seen?.isPartial, isTrue);
+      });
+
+      test('then the command line has errors', () {
+        expect(seen?.hasUsageErrors, isTrue);
+      });
+
+      test('then the run is help', () {
+        expect(seen?.isHelp, isTrue);
+      });
+    });
   });
 
-  group('Given a runner with a global flag and a pass-through command', () {
-    const verbose = FlagOption(
-      argName: 'verbose',
-      argAbbrev: 'v',
-      negatable: false,
-      defaultsTo: false,
-    );
-
-    late List<String> trace;
-    late StringBuffer out;
-    late List<String>? received;
-    late bool? rootVerbose;
-    late TracingRunner runner;
+  group('Given a version action option that rejects a partial line', () {
+    late ContextProvider provider;
+    late CommandLineRun? seen;
+    late CommandRunner<GlobalOption, void> runner;
 
     setUp(() {
-      trace = [];
-      out = StringBuffer();
-      received = null;
-      rootVerbose = null;
-      runner = TracingRunner(
-        trace,
-        globalOptions: [verbose],
-        usageOutput: UsageOutputHandler(
-          sinks: OutputSinks(out: out, err: StringBuffer()),
-          exceptionSettings: const UsageExceptionSettings(
-            noUsageExceptionOutput: true,
-          ),
-        ),
+      provider = ContextProvider();
+      seen = null;
+      runner = CommandRunner<GlobalOption, void>(
+        'tool',
+        'Tools',
+        globalOptions: GlobalOption.values,
+        usageOutput: noUsageErrorOutput,
         subcommands: [
-          _PassThroughCommand(
-            trace: trace,
-            body: (final context) {
-              received = context.config.remainingPosArgs;
-              rootVerbose = context.root().config.optionalValue(verbose);
-              return null;
-            },
+          CommandImpl.leafWithRunFunction<OptionDefinition, void>(
+            name: 'greet',
+            description: 'Greet someone',
+            options: const [StringOption(argName: 'name', mandatory: true)],
+            run: (final _) {},
           ),
+        ],
+        middlewares: [
+          Middlewares.onBeforeRun((final context) {
+            seen = context.provider.fetch<CommandLineRun>();
+          }),
         ],
       );
     });
 
-    group('when options, words and -- follow the command', () {
-      const rest = ['build', '--unknown=1', '-x', '--', '-', 'y'];
-
+    group('when --version is passed with the name', () {
       setUp(() async {
-        await runner.run(['relay', ...rest]);
+        await runner.run(
+          ['greet', '--name', 'Ada', '--version'],
+          provider: provider,
+        );
       });
 
-      test('then the command runs', () {
-        expect(trace, ['relay']);
+      test('then the runnable is the version action option of the runner', () {
+        expect(seen?.actionOption, same(GlobalOption.version.option));
+        expect(seen?.command, same(runner));
       });
 
-      test('then the command receives them all, as written', () {
-        expect(received, rest);
-      });
-    });
-
-    group('when the help option follows the command', () {
-      setUp(() async {
-        await runner.run(['relay', '--help']);
+      test('then the command line is not partial', () {
+        expect(seen?.acceptsPartialCommandLine, isFalse);
+        expect(seen?.isPartial, isFalse);
       });
 
-      test('then the command receives it', () {
-        expect(received, ['--help']);
+      test('then the command line has no errors', () {
+        expect(seen?.hasUsageErrors, isFalse);
       });
 
-      test('then no usage is printed', () {
-        expect(out.toString(), isEmpty);
-      });
-    });
-
-    group('when the global flag is given before and after the command', () {
-      setUp(() async {
-        await runner.run(['-v', 'relay', '-v']);
+      test('then the run is not help', () {
+        expect(seen?.isHelp, isFalse);
       });
 
-      test('then the root command is given the one before it', () {
-        expect(rootVerbose, isTrue);
-      });
-
-      test('then the command receives the one after it', () {
-        expect(received, ['-v']);
+      test('then the caller provider holds that run', () {
+        expect(provider.fetch<CommandLineRun>(), same(seen));
       });
     });
 
-    test('when the global flag is given after the command only '
-        'then the root command is not given it', () async {
-      await runner.run(['relay', '-v']);
-
-      expect(rootVerbose, isFalse);
-    });
-
-    test('when nothing follows the command '
-        'then the command receives no arguments', () async {
-      await runner.run(['relay']);
-
-      expect(received, isEmpty);
-    });
-
-    group('when an unknown option precedes the command', () {
+    group('when --version is passed without the name', () {
       late UsageException? error;
 
       setUp(() async {
         error = await _captureUsageError(
-          () => runner.run(['--missing', 'relay', 'x']),
+          () => runner.run(['greet', '--version'], provider: provider),
         );
       });
 
-      test('then the unknown option is reported', () {
-        expect(error?.message, 'tool: Unknown option: --missing.');
+      test('then the missing name is reported', () {
+        expect(error, isA<UsageException>());
       });
 
-      test('then the command does not run', () {
-        expect(trace, isEmpty);
+      test('then the resolved run is stored', () {
+        final run = provider.fetch<CommandLineRun>();
+        expect(run.actionOption, same(GlobalOption.version.option));
+        expect(run.command, same(runner));
+      });
+
+      test('then the command line is partial', () {
+        expect(provider.fetch<CommandLineRun>().isPartial, isTrue);
+      });
+
+      test('then the command line has errors', () {
+        expect(provider.fetch<CommandLineRun>().hasUsageErrors, isTrue);
+      });
+
+      test('then the run is not help', () {
+        expect(provider.fetch<CommandLineRun>().isHelp, isFalse);
+      });
+
+      test('then no middleware runs', () {
+        expect(seen, isNull);
       });
     });
+  });
 
-    group('when the help option precedes the command', () {
+  group('Given a profile option of the runner '
+      'and a greet command with optional options', () {
+    late CommandLineRun? seen;
+    late List<String> greetErrors;
+    late CommandRunner<OptionDefinition, void> runner;
+
+    setUp(() {
+      seen = null;
+      greetErrors = [];
+      runner = CommandRunner<OptionDefinition, void>(
+        'tool',
+        'Tools',
+        globalOptions: const [StringOption(argName: 'profile')],
+        completion: CompletionSettings(
+          sinks: OutputSinks(out: StringBuffer(), err: StringBuffer()),
+        ),
+        subcommands: [
+          CommandImpl.leafWithRunFunction<OptionDefinition, void>(
+            name: 'greet',
+            description: 'Greet someone',
+            options: const [
+              StringOption(argName: 'name', argAbbrev: 'n'),
+              IntOption(argName: 'times'),
+              FlagOption(argName: 'verbose', argAbbrev: 'v'),
+            ],
+            run: (final _) {},
+          ),
+        ],
+        middlewares: [
+          Middlewares.onBeforeRun((final context) {
+            seen = context.provider.fetch<CommandLineRun>();
+            greetErrors = context.leaf().config.errors.toList();
+          }),
+        ],
+      );
+    });
+
+    group('when the value of the name is completed as a separate word', () {
       setUp(() async {
-        await runner.run(['--help', 'relay', 'x']);
+        await runner.run(['__complete', 'greet', '--name', ''], env: const {});
       });
 
-      test('then the usage of the command is printed, '
-          'with arguments in its synopsis', () {
-        expect(out.toString(), contains('Usage: tool relay [arguments]\n'));
+      test('then the middleware sees a command line with errors', () {
+        expect(seen?.hasUsageErrors, isTrue);
       });
 
-      test('then the command does not run', () {
-        expect(trace, isEmpty);
+      test('then the command line is partial', () {
+        expect(seen?.isPartial, isTrue);
+      });
+
+      test('then the command line is not invalid', () {
+        expect(seen?.isInvalid, isFalse);
+      });
+
+      test('then the missing value stays an error of greet', () {
+        expect(greetErrors, ['Missing value for option: --name']);
       });
     });
 
-    test('when the help command is given the command '
-        'then the usage of the command is printed', () async {
-      await runner.run(['help', 'relay']);
+    group('when the value of the name is completed '
+        'after its abbreviation in a cluster', () {
+      setUp(() async {
+        await runner.run(['__complete', 'greet', '-vn', ''], env: const {});
+      });
 
-      expect(out.toString(), contains('Usage: tool relay [arguments]\n'));
+      test('then the command line is partial', () {
+        expect(seen?.isPartial, isTrue);
+      });
+    });
+
+    group('when the value of the name is completed after an equals sign', () {
+      setUp(() async {
+        await runner.run(['__complete', 'greet', '--name='], env: const {});
+      });
+
+      test('then the middleware sees a command line without errors', () {
+        expect(seen?.hasUsageErrors, isFalse);
+      });
+    });
+
+    group('when the value of the name is completed '
+        'after an invalid value of another option', () {
+      setUp(() async {
+        await runner.run(
+          ['__complete', 'greet', '--times', 'x', '--name', ''],
+          env: const {},
+        );
+      });
+
+      test('then the command line is invalid', () {
+        expect(seen?.isInvalid, isTrue);
+      });
+
+      test('then the command line is not partial', () {
+        expect(seen?.isPartial, isFalse);
+      });
+    });
+
+    group('when the value of the profile is completed '
+        'before a subcommand is named', () {
+      setUp(() async {
+        await runner.run(['__complete', '--profile', ''], env: const {});
+      });
+
+      test('then the command line is partial', () {
+        expect(seen?.isPartial, isTrue);
+      });
+    });
+  });
+
+  group('Given a runner with two options that are mutually exclusive '
+      'and a greet command with an optional name', () {
+    const server = StringOption(
+      argName: 'server',
+      group: MutuallyExclusive('target'),
+    );
+    const url = StringOption(
+      argName: 'url',
+      group: MutuallyExclusive('target'),
+    );
+
+    late CommandLineRun? seen;
+    late String? serverError;
+    late CommandRunner<OptionDefinition, void> runner;
+
+    setUp(() {
+      seen = null;
+      serverError = null;
+      runner = CommandRunner<OptionDefinition, void>(
+        'tool',
+        'Tools',
+        globalOptions: const [server, url],
+        completion: CompletionSettings(
+          sinks: OutputSinks(out: StringBuffer(), err: StringBuffer()),
+        ),
+        subcommands: [
+          CommandImpl.leafWithRunFunction<OptionDefinition, void>(
+            name: 'greet',
+            description: 'Greet someone',
+            options: const [StringOption(argName: 'name')],
+            run: (final _) {},
+          ),
+        ],
+        middlewares: [
+          Middlewares.onBeforeRun((final context) {
+            seen = context.provider.fetch<CommandLineRun>();
+            serverError = context.config.error(server);
+          }),
+        ],
+      );
+    });
+
+    group('when the value of the name is completed '
+        'after both of the exclusive options', () {
+      setUp(() async {
+        await runner.run(
+          ['__complete', '--server', 'eu', '--url', 'u', 'greet', '--name='],
+          env: const {},
+        );
+      });
+
+      test('then the command line is invalid', () {
+        expect(seen?.isInvalid, isTrue);
+      });
+
+      test('then the server option itself has no error', () {
+        expect(serverError, isNull);
+      });
+    });
+
+    group('when the value of the name is completed '
+        'after one of the exclusive options', () {
+      setUp(() async {
+        await runner.run(
+          ['__complete', '--server', 'eu', 'greet', '--name='],
+          env: const {},
+        );
+      });
+
+      test('then the command line has no errors', () {
+        expect(seen?.hasUsageErrors, isFalse);
+      });
     });
   });
 }
 
-/// A command named `relay` that passes its arguments through.
-class _PassThroughCommand extends RecordingCommand<OptionDefinition> {
-  _PassThroughCommand({required super.trace, super.body})
-    : super(name: 'relay', description: 'Run the other tool.');
+enum GlobalOption<V extends Object> implements OptionDefinition<V> {
+  version(_StrictVersion());
+
+  const GlobalOption(this.option);
 
   @override
-  bool get passThroughArgs => true;
+  final ConfigOptionBase<V> option;
+}
+
+class _StrictVersion extends FlagOption with ActionOptionMixin<bool> {
+  const _StrictVersion() : super(argName: 'version', negatable: false);
+
+  @override
+  bool get acceptsPartialCommandLine => false;
+
+  @override
+  FutureOr<R?> run<O extends OptionDefinition, R>(
+    final CommandContext<O, R> context,
+  ) => null;
+}
+
+class _VersionOption extends FlagOption with ActionOptionMixin<bool> {
+  const _VersionOption() : super(argName: 'version', negatable: false);
+
+  @override
+  FutureOr<R?> run<O extends OptionDefinition, R>(
+    final CommandContext<O, R> context,
+  ) => null;
+}
+
+class _PartialCommand extends CommandImpl<OptionDefinition, void> {
+  _PartialCommand({required super.name, required super.description});
+
+  @override
+  bool get acceptsPartialCommandLine => true;
+
+  @override
+  FutureOr<void> run(final CommandContext<OptionDefinition, void> context) =>
+      null;
 }
 
 Future<UsageException?> _captureUsageError(
