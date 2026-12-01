@@ -61,6 +61,9 @@ composabilty, extensibility, and ease of use in mind.
 Agentic skills for developing with this package are included. See:
 - [config-options](skills/config-options/SKILL.md)
 - [config-commands](skills/config-commands/SKILL.md)
+- [config-migrate-from-args](skills/config-migrate-from-args/SKILL.md), which
+  migrates existing code from the `args` package, see
+  [Migrating from the args package](#migrating-from-the-args-package).
 
 ## Configuration overview
 
@@ -135,6 +138,54 @@ of addCommand(). For commands, use `CommandRunner` and `Command` of the
 
 - **Migration Path**: You can start using `ConfigParser` as a direct replacement
 for `ArgParser` and gradually adopt its additional features as needed.
+To move all the way to typed options and leave `args` behind, see the next
+section.
+
+## Migrating from the args package
+
+There is an agent skill that migrates your code from the `args` package for
+you, so that it no longer imports `args`:
+
+- `ArgParser` and `ArgResults` become typed option definitions and a
+  `Configuration`.
+- `CommandRunner` and `Command` become the
+  [command framework](README_command.md) of this package.
+
+```sh
+# One-time: activate the CLI (make sure ~/.pub-cache/bin is on your PATH)
+dart pub global activate skills
+```
+
+Add `config` to the dependencies of your package:
+```yaml
+  config: ^1.0.0
+```
+
+Install the skills of this package, from your repo root:
+```sh
+skills get --package config
+```
+
+Possibly create a new agent chat so that new skills get included.
+Prompt your agent to perform the migration by pointing it at your package:
+```
+/config-migrate-from-args packages/my_tool
+```
+
+An agent that loads skills on its own also picks this one up when you ask it
+to migrate a package from `args`.
+
+The skill takes inventory of the code, and then asks you up front for the
+choices that are yours, each with a recommendation for your code base:
+
+- For a program without subcommands: a plain `Configuration`, or a
+  `CommandRunner` without subcommands. A small script needs no more than the
+  first. The larger the program is, the more the runner gives.
+- For commands: `CommandImpl`, the standard form, or `BridgeCommand`, which
+  keeps the getters of the `args` `Command` class and suits a large code base.
+
+It compares the behavior of your program before and after, and reports every
+difference.
 
 ## Usage
 

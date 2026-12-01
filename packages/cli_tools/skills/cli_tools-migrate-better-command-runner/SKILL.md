@@ -1,7 +1,6 @@
 ---
 name: cli_tools-migrate-better-command-runner
 description: Migrate a Dart CLI built on BetterCommandRunner and BetterCommand from cli_tools 0.14 or older to cli_tools 0.15 which uses config 1.0 (new CommandRunner & Command base classes, CommandContext, middlewares, action options). Use when asked to upgrade cli_tools across that boundary.
-disable-model-invocation: true
 ---
 
 # Migrate a CLI to the new command framework
