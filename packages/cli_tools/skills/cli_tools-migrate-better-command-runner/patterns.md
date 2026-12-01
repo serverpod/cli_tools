@@ -141,39 +141,43 @@ Placement rules:
 
 A root middleware runs for every valid command line, not only when a project command runs. It also runs for `--help`, `help <command>`, action options, the root usage, the built-in `completion` command, and completion requests for an option value. It does not run when the command line has a usage error. The full table is in [behavior-changes.md](behavior-changes.md#which-invocations-reach-which-hook).
 
-Code that moved from a base command ran only when a project command ran. Give it that reach again. These functions live in the file that holds the middlewares. Move them to an extension on `CommandContext` when another file reads them too.
+Code that moved from a base command ran only when a project command ran. Give it that reach again. This function lives in the file that holds the middlewares. Move it to an extension on `CommandContext` when another file reads it too.
 
 ```dart
-/// Whether an action option, such as `--help`, runs instead of a command.
-bool runsActionOption<T>(CommandContext<OptionDefinition, T> context) {
-  CommandContext<OptionDefinition, T>? current = context.root();
-  while (current != null) {
-    if (current.specifiedActionOptions().isNotEmpty) return true;
-    current = current.next;
-  }
-  return false;
-}
-
 /// The project command that this run executes, or null when the run prints
 /// help, runs an action option, or serves a completion request.
 AppCommand? executedCommand<T>(CommandContext<OptionDefinition, T> context) {
-  if (context.runMode == CommandRunMode.completion ||
-      runsActionOption(context)) {
-    return null;
-  }
-  return switch (context.leaf().command) {
+  if (context.runMode == CommandRunMode.completion) return null;
+  final run = context.provider.fetch<CommandLineRun>();
+  if (run.actionOption != null) return null;
+  return switch (run.command) {
     final AppCommand command => command,
     _ => null,
   };
 }
 ```
 
-`specifiedActionOptions()` covers one context, so the check walks the chain.
+The runner stores the `CommandLineRun` on the provider before the middlewares run. It names what runs: `actionOption` when an action option such as `--help` runs, and otherwise `command`, the last command on the line.
 
 A completion request for an option value runs the middlewares with `context.runMode == CommandRunMode.completion`, the provider that was passed to `run`, and no command `run`. Stdout carries the completion response. Decide for each middleware:
 
 - It stores something that a completer reads: it runs, without output and without a prompt.
 - Anything else: it returns at once in completion mode.
+
+A middleware that reads option values from a configuration skips the read when the command line has errors:
+
+```dart
+Middlewares.onBeforeRun((context) {
+  final run = context.provider.fetch<CommandLineRun>();
+  if (run.hasUsageErrors) return;
+  final url = context.config.value(DbOption.url);
+  context.provider.store(Database(url));
+});
+```
+
+`hasUsageErrors` is true in the two cases where a run starts with configuration errors: a command or action option that accepts a partial command line is missing a mandatory value, as `--help` often is, and a completion request for an option value. Reading an option that has an error throws an `InvalidParseStateError`. `isPartial` is true when a mandatory value was left out. `isHelp` is true for `--help` and the `help` command, also on a complete line. A middleware that leaves help alone checks it in addition.
+
+While an option is completed as a separate word, as in `--project <TAB>`, that option has no value yet, so `hasUsageErrors` is true. A middleware that stores something that a completer reads checks `context.config.errors.isEmpty` instead. That covers the options of its own command, so the object is there during such a completion.
 
 ### Base command
 
@@ -410,7 +414,7 @@ enum GlobalOption<V extends Object> implements OptionDefinition<V> {
 - It also runs on an incomplete command line: a missing mandatory option or subcommand is not an error. An unknown option or command still is.
 - `context` is the context of the command that defines the option.
 - A `version` command that existed next to the option stays, without the `--version` alias. Both call one function that takes the context.
-- Compare with the baseline what ran before the old short-circuit. A root middleware that the old code skipped for this option needs the `runsActionOption` guard.
+- Compare with the baseline what ran before the old short-circuit. A root middleware that the old code skipped for this option returns at once when `actionOption` of the `CommandLineRun` is non-null.
 ## Entry point
 
 ```dart
