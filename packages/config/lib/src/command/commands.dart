@@ -6,6 +6,7 @@ export 'action_option.dart';
 export 'builtin_global_option.dart';
 export 'command.dart';
 export 'command_context.dart';
+export 'command_line_run.dart';
 export 'command_middleware.dart';
 export 'command_resolver.dart';
 export 'command_runner.dart';

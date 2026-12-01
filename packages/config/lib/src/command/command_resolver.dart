@@ -10,6 +10,7 @@ import '../../config.dart'
 import 'abstract_command.dart';
 import 'action_option.dart';
 import 'command_context.dart';
+import 'command_line_run.dart';
 import 'command_runner.dart' show CommandRunner;
 import 'context_provider.dart';
 
@@ -72,7 +73,10 @@ class StandardCommandResolver<O extends OptionDefinition, T>
 
     final CommandContext<O, T> contexts = contextChain as CommandContext<O, T>;
 
-    throwIfConfigurationErrors(contexts, runMode);
+    final resolvedRun = _resolveRun(contexts);
+    provider.store(resolvedRun);
+
+    throwIfConfigurationErrors(contexts, runMode, resolvedRun);
 
     return contexts;
   }
@@ -121,12 +125,11 @@ class StandardCommandResolver<O extends OptionDefinition, T>
   void throwIfConfigurationErrors(
     final CommandContext contexts,
     final CommandRunMode runMode,
+    final CommandLineRun<T> resolvedRun,
   ) {
     // Completion mode: Resolves a partial command line. Errors stay on the
     // contexts for middleware and completion to inspect.
     if (runMode == CommandRunMode.completion) return;
-
-    final acceptsPartialCommandLine = _acceptsPartialCommandLine(contexts);
 
     final commandErrors = <(CommandDefinition, Iterable<String>)>[];
     CommandContext? context = contexts;
@@ -134,37 +137,13 @@ class StandardCommandResolver<O extends OptionDefinition, T>
       final allErrors = context.config.errors.followedBy(
         context.builtinConfig.errors,
       );
-      final errors = acceptsPartialCommandLine
+      final errors = resolvedRun.acceptsPartialCommandLine
           ? allErrors.where((final error) => !_isMissingValueError(error))
           : allErrors;
       commandErrors.add((context.command, errors));
       context = context.next;
     }
     _throwIfErrors(commandErrors);
-  }
-
-  /// Whether [error] reports a value that was never supplied.
-  ///
-  /// `Missing value for option` stays reportable: that option was written
-  /// on the command line.
-  bool _isMissingValueError(final String error) {
-    if (error.startsWith(subcommandRequiredErrorPrefix)) return true;
-    if (error.endsWith('is mandatory')) return true;
-    if (error.endsWith('requires one of the options to be provided')) {
-      return true;
-    }
-    return false;
-  }
-
-  bool _acceptsPartialCommandLine(final CommandContext contexts) {
-    if (_specifiedActionOption(contexts)
-        case final ActionOptionMixin actionOption) {
-      return actionOption.acceptsPartialCommandLine;
-    }
-
-    if (contexts.leaf().command.acceptsPartialCommandLine) return true;
-
-    return false;
   }
 
   void _throwIfErrors(
@@ -189,14 +168,62 @@ class StandardCommandResolver<O extends OptionDefinition, T>
   }
 }
 
-/// Returns the first of the action options that were specified on the command
-/// line, or null if none.
-ActionOptionMixin? _specifiedActionOption(final CommandContext contexts) {
+/// Creates a [CommandLineRun] from the chain of [contexts]:
+/// The command or action option that will be invoked, and whether the
+/// contexts' resolution is partial.
+CommandLineRun<T> _resolveRun<T>(
+  final CommandContext<OptionDefinition, T> contexts,
+) {
+  final runnable = _resolveRunnable(contexts);
+  return CommandLineRun(
+    command: runnable.command,
+    actionOption: runnable.actionOption,
+    partial: _isPartial(contexts),
+  );
+}
+
+/// The command at which a run of [head]'s chain stops, and the action
+/// option that runs there, if one was specified.
+({
+  AbstractCommand<OptionDefinition, T> command,
+  ActionOptionMixin? actionOption,
+})
+_resolveRunnable<T>(final CommandContext<OptionDefinition, T> head) {
+  CommandContext<OptionDefinition, T> context = head;
+  while (true) {
+    final actionOption = context.specifiedActionOption;
+    final next = context.next;
+    if (actionOption != null || next == null) {
+      return (command: context.command, actionOption: actionOption);
+    }
+    context = next;
+  }
+}
+
+/// Whether any context in [contexts] is missing a mandatory value.
+///
+/// An invalid value, such as an unknown option, does not count.
+bool _isPartial<T>(final CommandContext<OptionDefinition, T> contexts) {
   CommandContext? context = contexts;
   while (context != null) {
-    final actionOption = context.specifiedActionOption;
-    if (actionOption != null) return actionOption;
+    final errors = context.config.errors.followedBy(
+      context.builtinConfig.errors,
+    );
+    if (errors.any(_isMissingValueError)) return true;
     context = context.next;
   }
-  return null;
+  return false;
+}
+
+/// Whether [error] reports a value that was never supplied.
+///
+/// `Missing value for option` stays reportable: that option was written
+/// on the command line.
+bool _isMissingValueError(final String error) {
+  if (error.startsWith(subcommandRequiredErrorPrefix)) return true;
+  if (error.endsWith('is mandatory')) return true;
+  if (error.endsWith('requires one of the options to be provided')) {
+    return true;
+  }
+  return false;
 }

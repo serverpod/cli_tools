@@ -134,6 +134,12 @@ class _HelpSubcommand<T> extends Command<OptionDefinition, T> {
   }
 }
 
+/// Provides a convenient way to check if a command is a help command.
+extension IsHelpCommand on AbstractCommand {
+  /// Whether this command is a help command.
+  bool get isHelpCommand => this is HelpCommand || this is _HelpSubcommand;
+}
+
 /// Prints the usage of the contest's command to the usage output,
 /// via the root command's [UsageOutputHandler].
 void printCommandUsage(final CommandContext context) {
