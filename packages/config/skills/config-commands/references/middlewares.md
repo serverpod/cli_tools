@@ -86,7 +86,7 @@ Choose the guard by what the middleware does:
 |---|---|
 | Stores an object that commands or option completers read. No output, no prompt. | None |
 | Reads option values from a configuration | Fetch the `CommandLineRun` that the runner stored on the provider, and skip the read when `run.hasUsageErrors`. |
-| Reads option values, and option completers read the object that it stores | Skip the read unless `context.config.errors.isEmpty`. That covers the options of its own command, so the object is also there while `--project <TAB>` is completed, when `run.hasUsageErrors` is true. |
+| Reads option values, and option completers read the object that it stores | Read the options that the object needs, and skip the store when a read throws an `InvalidParseStateError`, as shown below. A read throws only when that option itself has an error, so the object is also there while `--project <TAB>` is completed, when `run.hasUsageErrors` is true. |
 | Writes output, prompts, or does slow work | Returns at once when `context.runMode == CommandRunMode.completion`. Stdout carries the completion response then. |
 | Applies when a command of the application runs: a login check, an update check, timing | `executedCommand(context)` below |
 
@@ -95,8 +95,21 @@ The `CommandLineRun` describes the command line of the run:
 | Getter | True when |
 |---|---|
 | `hasUsageErrors` | A configuration on the line has an error. Reading that option throws an `InvalidParseStateError`. A run starts with errors in two cases: a command or action option that accepts a partial command line is missing a mandatory value, and a completion request for an option value. In completion, an option that is completed as a separate word, as in `--url <TAB>`, has no value yet, and that is an error. |
-| `isPartial` | A mandatory option, a mandatory group, or a required subcommand was left out. Outside completion it is the same as `hasUsageErrors`. |
+| `isPartial` | A mandatory option, a mandatory group, or a required subcommand was left out. In a run that reaches the middlewares outside completion, it is the same as `hasUsageErrors`. |
 | `isHelp` | `--help` or the `help` command runs, also on a complete line. A middleware that leaves help alone checks it in addition. |
+
+A middleware whose object option completers read:
+
+```dart
+Middlewares.onBeforeRun((context) {
+  try {
+    final server = context.config.value(GlobalOption.server);
+    context.provider.store(createApiClient(server));
+  } on InvalidParseStateError {
+    // `--server` is missing or invalid, so this run has no client.
+  }
+}),
+```
 
 `executedCommand` needs a base class for the commands of the application:
 

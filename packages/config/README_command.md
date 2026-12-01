@@ -470,7 +470,10 @@ or closed:
 final database = context.provider.fetch<Database>();
 ```
 
-(The check of `hasUsageErrors` is explained in
+(The check of `hasUsageErrors` skips the database when the command line has
+usage errors, since `--url` may then be missing. A subcommand runs on such a
+line only if it accepts [incomplete command lines](#incomplete-command-lines),
+and it then uses `maybeFetch`. See
 [When middlewares run](#when-middlewares-run).)
 
 #### Hooks
@@ -561,11 +564,13 @@ The `CommandLineRun` on the provider has what these guards need:
   run, that is an [incomplete](#incomplete-command-lines) line. In
   completion it is any error, including the missing value of an option that
   is being completed as a separate word, as in `--url <TAB>`. A middleware
-  whose stored object is read by option completers checks
-  `context.config.errors.isEmpty` instead. That covers the options of its
-  own command, so the object is also there during such a completion.
-- `isPartial` is true when a mandatory value was left out. Outside completion
-  it is the same as `hasUsageErrors`.
+  whose stored object is read by option completers reads the options that
+  the object needs, and skips the store when a read throws an
+  `InvalidParseStateError`. A read throws only when that option itself has
+  an error, so the object is also there during such a completion.
+- `isPartial` is true when a mandatory value was left out. In a run that
+  reaches the middlewares outside completion, it is the same as
+  `hasUsageErrors`.
 - `isHelp` is true for `--help` and the `help` command, also when the line
   is complete. A middleware that leaves help alone checks it in addition.
 
