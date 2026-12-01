@@ -175,6 +175,19 @@ A completion request for an option value runs the middlewares with `context.runM
 - It stores something that a completer reads: it runs, without output and without a prompt.
 - Anything else: it returns at once in completion mode.
 
+A middleware that reads option values from a configuration gates that read on the `CommandLineRun` the runner stores on the provider before the middlewares run. Fetch it with the result type of the runner:
+
+```dart
+Middlewares.onBeforeRun((context) {
+  final run = context.provider.fetch<CommandLineRun<int>>();
+  if (run.partial) return;
+  final url = context.config.value(DbOption.url);
+  context.provider.store(Database(url));
+});
+```
+
+`partial` is true when a mandatory option, a mandatory group, or a required subcommand was left out. Reading that value throws an `InvalidParseStateError`. This gate still runs the middleware for a complete line, including a complete help line. `isHelp` is the other appropriate gate. It is true for `--help` and the `help` command, and those lines are often partial. Use it when the middleware should leave help alone even when every mandatory value is present.
+
 ### Base command
 
 Each part of the old wrapper in the base command's `run` or `runWithConfig` has a destination:

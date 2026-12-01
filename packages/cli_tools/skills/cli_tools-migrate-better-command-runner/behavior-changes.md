@@ -51,7 +51,7 @@ After the migration:
 
 The two differences that matter most:
 
-- Root middlewares now run in cases where no project command runs. Code that moved from the base command needs a guard. See [patterns.md](patterns.md#reach-and-guards).
+- Root middlewares now run in cases where no project command runs. Code that moved from the base command needs a guard. A middleware that reads a configuration gates that read with `CommandLineRun.partial` or `CommandLineRun.isHelp`. See [patterns.md](patterns.md#reach-and-guards).
 - All usage errors are now raised before the first middleware. Code that ran before an unknown command, a missing subcommand, or a usage error of a command, such as an update check or a consent prompt, no longer runs in that case. This is forced.
 
 ## Forced changes
