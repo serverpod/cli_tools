@@ -2704,6 +2704,135 @@ void main() async {
     });
   });
 
+  group('Given a mandatory string option and an optional int option', () {
+    const serverOpt = StringOption(argName: 'server', mandatory: true);
+    const portOpt = IntOption(argName: 'port');
+    const options = <OptionDefinition>[serverOpt, portOpt];
+
+    group('when both options are given valid values', () {
+      final config = Configuration.resolveNoExcept(
+        options: options,
+        args: ['--server', 'eu', '--port', '80'],
+      );
+
+      test('then the error of the string option is null', () async {
+        expect(config.error(serverOpt), isNull);
+      });
+
+      test('then the error of the int option is null', () async {
+        expect(config.error(portOpt), isNull);
+      });
+    });
+
+    group('when the optional option is left out', () {
+      final config = Configuration.resolveNoExcept(
+        options: options,
+        args: ['--server', 'eu'],
+      );
+
+      test('then the error of the optional option is null', () async {
+        expect(config.error(portOpt), isNull);
+      });
+    });
+
+    group('when the mandatory option is left out', () {
+      final config = Configuration.resolveNoExcept(
+        options: options,
+        args: ['--port', '80'],
+      );
+
+      test('then the error of the mandatory option '
+          'says that it is mandatory', () async {
+        expect(config.error(serverOpt), 'option "--server" is mandatory');
+      });
+
+      test('then the error of the mandatory option '
+          'is among the errors of the configuration', () async {
+        expect(config.errors, contains(config.error(serverOpt)));
+      });
+
+      test('then the error of the other option is null', () async {
+        expect(config.error(portOpt), isNull);
+      });
+
+      test('then the value of the other option is available', () async {
+        expect(config.optionalValue(portOpt), 80);
+      });
+    });
+
+    group('when the int option is given a value that is not an integer', () {
+      final config = Configuration.resolveNoExcept(
+        options: options,
+        args: ['--server', 'eu', '--port', 'x'],
+      );
+
+      test('then the error of the int option '
+          'says that the value is invalid', () async {
+        expect(
+          config.error(portOpt),
+          startsWith('Invalid value for option "--port" <integer>'),
+        );
+      });
+
+      test('then the error of the int option '
+          'is among the errors of the configuration', () async {
+        expect(config.errors, contains(config.error(portOpt)));
+      });
+
+      test('then the error of the other option is null', () async {
+        expect(config.error(serverOpt), isNull);
+      });
+    });
+
+    test('when the error of an option outside the configuration is requested '
+        'then an ArgumentError is thrown', () async {
+      final config = Configuration.resolveNoExcept(
+        options: options,
+        args: ['--server', 'eu'],
+      );
+
+      const unknownOption = IntOption(argName: 'otherInt');
+      expect(
+        () => config.error(unknownOption),
+        throwsA(
+          isA<ArgumentError>().having(
+            (final e) => e.message,
+            'message',
+            'option "--otherInt" is not part of this configuration',
+          ),
+        ),
+      );
+    });
+  });
+
+  group('Given an option that derives its value from another option', () {
+    const sourceOpt = IntOption(argName: 'source');
+    final derivedOpt = IntOption(
+      argName: 'derived',
+      fromCustom: (final cfg) => cfg.optionalValue(sourceOpt),
+    );
+
+    group('when the other option is given an invalid value', () {
+      final config = Configuration.resolveNoExcept(
+        options: <OptionDefinition>[sourceOpt, derivedOpt],
+        args: ['--source', 'x'],
+      );
+
+      test('then the error of the deriving option '
+          'says that the other option has no value', () async {
+        expect(
+          config.error(derivedOpt),
+          'No value available for option "--source" due to previous errors',
+        );
+      });
+
+      test('then the errors of the configuration '
+          'has the error of the other option only', () async {
+        expect(config.errors, [config.error(sourceOpt)]);
+      });
+    });
+  });
+
   group('Given a Configuration with an options enum', () {
     final Configuration<_TestOption> config = Configuration.fromValues(
       values: <_TestOption, Object>{
