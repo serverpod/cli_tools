@@ -177,7 +177,7 @@ Middlewares.onBeforeRun((context) {
 
 `hasUsageErrors` is true in the two cases where a run starts with configuration errors: a command or action option that accepts a partial command line is missing a mandatory value, as `--help` often is, and a completion request for an option value. Reading an option that has an error throws an `InvalidParseStateError`. `isPartial` is true when a mandatory value was left out. `isHelp` is true for `--help` and the `help` command, also on a complete line. A middleware that leaves help alone checks it in addition.
 
-While an option is completed as a separate word, as in `--project <TAB>`, that option has no value yet, so `hasUsageErrors` is true. A middleware that stores something that a completer reads checks `context.config.errors.isEmpty` instead. That covers the options of its own command, so the object is there during such a completion.
+While an option is completed as a separate word, as in `--project <TAB>`, that option has no value yet, so `hasUsageErrors` is true. A middleware that stores something that a completer reads takes another guard. It reads the options that the object needs inside a `try`, and skips the store on an `InvalidParseStateError`. A read throws only when that option itself has an error, so the object is there during such a completion.
 
 ### Base command
 
