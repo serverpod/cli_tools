@@ -86,7 +86,7 @@ Choose the guard by what the middleware does:
 |---|---|
 | Stores an object that commands or option completers read. No output, no prompt. | None |
 | Reads option values from a configuration | Fetch the `CommandLineRun` that the runner stored on the provider, and skip the read when `run.hasUsageErrors`. |
-| Reads option values, and option completers read the object that it stores | Skip the read when `run.isInvalid`, or when `context.config.error(option)` is non-null for an option that it reads, as shown below. Only this kind of middleware needs the finer guard. |
+| Reads option values, and the object must still be there on a partial line: option completers read it, or a command or action option that accepts a partial line needs it | Skip the read when `run.isInvalid`, or when `context.config.error(option)` is non-null for an option that it reads, as shown below. Only this kind of middleware needs the finer guard. |
 | Writes output, prompts, or does slow work | Returns at once when `context.runMode == CommandRunMode.completion`. Stdout carries the completion response then. |
 | Applies when a command of the application runs: a login check, an update check, timing | `executedCommand(context)` below |
 
@@ -102,7 +102,7 @@ The `CommandLineRun` describes the command line of the run:
 
 `isHelp` is true when `--help` or the `help` command runs, also on a complete line. A middleware that leaves help alone checks it in addition.
 
-A line that is being completed often has an error somewhere, so a middleware with the `run.hasUsageErrors` guard seldom stores its object during completion. That suits most middlewares, and it is the simplest guard. A middleware whose object option completers read takes a finer one:
+A line that is being completed often has an error somewhere, so a middleware with the `run.hasUsageErrors` guard seldom stores its object during completion. That suits most middlewares, and it is the simplest guard. A middleware whose object must still be there on a partial line — for option completers, or for a command or action option that accepts a partial line and needs it — takes a finer one:
 
 ```dart
 Middlewares.onBeforeRun((context) {
@@ -174,7 +174,10 @@ Middlewares.withHooks(
     context.provider.store(createApiClient(server));
     return context;
   },
-  onFinally: (context) => context.provider.maybeFetch<ApiClient>()?.close(),
+  onFinally: (context) {
+    context.provider.maybeFetch<ApiClient>()?.close();
+    context.provider.remove<ApiClient>();
+  },
 ),
 ```
 
@@ -184,6 +187,7 @@ The provider is keyed by the type argument:
 
 - `store<Logger>(StdoutLogger())` is read with `fetch<Logger>()`. Give `store` the type argument whenever the value is a subtype or a fake.
 - `fetch` throws a `ContextValueNotFound`. Use `maybeFetch` where an empty slot is a valid state, such as in an `onFinally` whose `onRun` stores the object only sometimes.
+- A provider passed to several runs keeps what was stored. Values that belong to the caller stay. Values that a middleware creates for one run are released and removed in that middleware's `onFinally`, so a later run does not see a stale object when its store is skipped.
 - Two values of one type share a slot. A derived value, such as a resolved project directory, gets its own class.
 
 When several commands read the same values, an extension on `CommandContext` gives them getters:

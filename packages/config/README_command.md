@@ -456,8 +456,10 @@ final db = CommandImpl.branch<DbOption, int>(
         }
         return context;
       },
-      onFinally: (final context) =>
-          context.provider.maybeFetch<Database>()?.close(),
+      onFinally: (final context) {
+        context.provider.maybeFetch<Database>()?.close();
+        context.provider.remove<Database>();
+      },
     ),
   ],
 );
@@ -531,6 +533,11 @@ Objects that exist before the run can be passed in by the caller:
 await runner.run(args, provider: ContextProvider()..store<Logger>(logger));
 ```
 
+A provider passed to several runs keeps what was stored. Values that belong
+to the caller, such as a logger, stay. Values that a middleware creates for
+one run are released and removed in that middleware's `onFinally`, so a later
+run does not see a stale object when its store is skipped.
+
 The runner stores a `CommandLineRun` there before the middlewares run. It
 says which command or action option will run, whether the command line is
 complete, partial, or invalid, and whether it asks for help.
@@ -552,7 +559,7 @@ run for some of these. A middleware has to take that into account:
 
 | If the middleware | Then |
 |---|---|
-| Reads option values from a configuration | Skip the read when `hasUsageErrors` of the `CommandLineRun` is true. Reading an option that has an error throws an `InvalidParseStateError`. |
+| Reads option values from a configuration | Skip the read when `hasUsageErrors` of the `CommandLineRun` is true. Reading an option that has an error throws an `InvalidParseStateError`. When the object must still be there on a [partial](#incomplete-command-lines) line — for option completers, or for a command or action option that accepts a partial line and needs it — use the finer guard below instead. |
 | Prints, prompts, or does slow work | Skip it when `context.runMode == CommandRunMode.completion`. Standard output then carries the completion response. |
 | Applies only when a command of the application runs, such as a login check or analytics | Also skip it when an action option runs (`actionOption` of the `CommandLineRun` is non-null), and when its `command` is not one of the application's commands. |
 
@@ -578,9 +585,10 @@ The `CommandLineRun` on the provider has what these guards need:
 A line that is being completed often has an error somewhere, so a
 middleware with the `hasUsageErrors` guard seldom stores its object during
 completion. That suits most middlewares, and it is the simplest guard. A
-middleware whose object is read by
-[option completers](#custom-completion-for-an-option-type) takes a finer
-one:
+middleware whose object must still be there on a partial line — for
+[option completers](#custom-completion-for-an-option-type), or for a
+command or action option that accepts a partial line and needs it — takes
+a finer one:
 
 ```dart
 onRun: (final context) {

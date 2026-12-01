@@ -74,7 +74,10 @@ BetterCommandRunner<GlobalOption, int> buildRunner({
           context.provider.store<ApiClient>(createApiClient(context.config));
           return context;
         },
-        onFinally: (context) => context.provider.fetch<ApiClient>().close(),
+        onFinally: (context) {
+          context.provider.maybeFetch<ApiClient>()?.close();
+          context.provider.remove<ApiClient>();
+        },
       ),
     ],
   );
@@ -177,19 +180,26 @@ Middlewares.onBeforeRun((context) {
 
 `hasUsageErrors` is true when a configuration on the line has an error. A run starts with errors when a command or action option that accepts a partial command line is missing a mandatory value, as `--help` often is. An option-value completion can also retain errors: `--project <TAB>` leaves a missing value, while `--project=<TAB>` on an otherwise complete line often has none. Reading an option that has an error throws an `InvalidParseStateError`. `isPartial` is true when the only errors are mandatory values that were left out, and `isInvalid` when something was written wrongly, which a middleware sees in completion only. `isHelp` is true for `--help` and the `help` command, also on a complete line. A middleware that leaves help alone checks it in addition.
 
-A line that is being completed often has an error somewhere, so a middleware with the `hasUsageErrors` guard then stores nothing. That suits most middlewares, and it is the simplest guard. A middleware that stores something that a completer reads takes a finer guard:
+A line that is being completed often has an error somewhere, so a middleware with the `hasUsageErrors` guard then stores nothing. That suits most middlewares, and it is the simplest guard. When the object must still be there on a partial line — for option completers, or for a command or action option that accepts a partial line and needs it — take a finer guard:
 
 ```dart
-Middlewares.onBeforeRun((context) {
-  final run = context.provider.fetch<CommandLineRun>();
-  if (run.isInvalid) return;
-  if (context.config.error(DbOption.url) != null) return;
-  final url = context.config.value(DbOption.url);
-  context.provider.store(Database(url));
-});
+Middlewares.withHooks(
+  onRun: (context) {
+    final run = context.provider.fetch<CommandLineRun>();
+    if (run.isInvalid) return context;
+    if (context.config.error(DbOption.url) != null) return context;
+    final url = context.config.value(DbOption.url);
+    context.provider.store(Database(url));
+    return context;
+  },
+  onFinally: (context) {
+    context.provider.maybeFetch<Database>()?.close();
+    context.provider.remove<Database>();
+  },
+);
 ```
 
-`isInvalid` stops it when something on the line was written wrongly. Values that are left out are normal on a partial line, and the middleware runs all the same. `error` returns the error of that one option, or null, and so tells whether an option that the middleware reads is among the values left out. The object is then absent, so the completer uses `maybeFetch`.
+`isInvalid` stops it when something on the line was written wrongly. Values that are left out are normal on a partial line, and the middleware runs all the same. `error` returns the error of that one option, or null, and so tells whether an option that the middleware reads is among the values left out. The object is then absent, so a completer or a partial-accepting command uses `maybeFetch`. The `onFinally` closes and removes the middleware-owned slot, so a provider reused for a later run does not keep a stale database when the store is skipped.
 
 ### Base command
 
