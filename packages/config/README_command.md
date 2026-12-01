@@ -449,7 +449,8 @@ final db = CommandImpl.branch<DbOption, int>(
   middlewares: [
     Middlewares.withHooks(
       onRun: (final context) {
-        if (context.config.errors.isEmpty) {
+        final run = context.provider.fetch<CommandLineRun<int>>();
+        if (!run.partial) {
           final url = context.config.value(DbOption.url);
           context.provider.store(Database(url));
         }
@@ -469,8 +470,9 @@ or closed:
 final database = context.provider.fetch<Database>();
 ```
 
-(The check of `errors` is explained in
-[When middlewares run](#when-middlewares-run).)
+(The check of `partial` is explained in
+[When middlewares run](#when-middlewares-run). `isHelp` is the other gate
+that fits a middleware which reads a configuration.)
 
 #### Hooks
 
@@ -527,6 +529,12 @@ Objects that exist before the run can be passed in by the caller:
 await runner.run(args, provider: ContextProvider()..store<Logger>(logger));
 ```
 
+The runner stores a `CommandLineRun` there before the middlewares run. Fetch
+it with the result type of the runner, `CommandLineRun<int>` in the examples
+here. It says which command or action option will run, and its getter `partial`
+is true when a mandatory value was left out.
+Its getter `isHelp` is true when running `--help` or the `help` command.
+
 #### When middlewares run
 
 Middlewares run in the execution phase, so no middleware runs for a command
@@ -540,7 +548,7 @@ run for some of these. A middleware has to take that into account:
 
 | If the middleware | Then |
 |---|---|
-| Reads a mandatory option | Check `context.config.errors.isEmpty` first. For help, action options, and completion the command line may be [incomplete](#incomplete-command-lines), and reading an option that has an error throws an `InvalidParseStateError`. |
+| Reads option values from a configuration | Gate the read on the `CommandLineRun` from the provider. `run.partial` is true when a mandatory value was left out, and reading it throws an `InvalidParseStateError`. `run.isHelp` is true for `--help` and the `help` command, which are often [incomplete](#incomplete-command-lines). Either gate fits: skip when `partial`, so the middleware still runs for a complete line, or skip when `isHelp`, so help is left alone even when the line is complete. |
 | Prints, prompts, or does slow work | Skip it when `context.runMode == CommandRunMode.completion`. Standard output then carries the completion response. |
 | Applies only when a command of the application runs, such as a login check or analytics | Also skip it when an action option runs (`specifiedActionOption` of a context on the line is non-null), and when `context.leaf().command` is not one of the application's commands. |
 
@@ -916,8 +924,14 @@ It is true by default for action options and for the built-in `help` command,
 and false for commands. A command opts in by overriding the getter.
 
 The ignored errors stay on `context.config.errors`. Reading an option that has
-an error throws an `InvalidParseStateError`, which is why a middleware that
-reads a mandatory option checks the errors first.
+an error throws an `InvalidParseStateError`.
+
+The runner records this on the `CommandLineRun` it stores before the
+middlewares run. `partial` is true when one of those ignored values was left
+out. `isHelp` is true for `--help` and the `help` command. A middleware that
+reads a configuration gates the read on one of them. `partial` covers every
+line that is missing a mandatory value. `isHelp` covers help on its own,
+including a help line where every mandatory value is present.
 
 ### Extra arguments and `--`
 

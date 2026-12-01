@@ -191,7 +191,8 @@ final db = CommandImpl.branch<DbOption, int>(
   middlewares: [
     Middlewares.withHooks(
       onRun: (context) {
-        if (context.config.errors.isEmpty) {
+        final run = context.provider.fetch<CommandLineRun<int>>();
+        if (!run.partial) {
           final url = context.config.value(DbOption.url);
           context.provider.store(Database(url));
         }
@@ -206,7 +207,7 @@ final db = CommandImpl.branch<DbOption, int>(
 
 The middlewares of the runner also run when no command of the application runs: for `--help`, `help <command>`, an action option, the built-in `completion` command, and a completion request for an option value. Those of a branch command run for some of these. Two rules follow:
 
-- **Incomplete command lines.** For help, action options, and completion, a mandatory option may be missing, such as `--url` of `db` above. Reading an option that has an error throws an `InvalidParseStateError`. A middleware that reads a mandatory option checks `context.config.errors.isEmpty` first.
+- **Reading a configuration.** For help, action options, and completion, a mandatory option may be missing, such as `--url` of `db` above. Reading it throws an `InvalidParseStateError`. The runner stores a `CommandLineRun` on the provider before the middlewares run. Gate the read on it. `run.partial` is true when a mandatory value was left out, so the middleware still runs for a complete line. `run.isHelp` is true for `--help` and the `help` command, which are often partial, so help is left alone even when the line is complete. Either gate is appropriate.
 - **Work that is meant for a command.** A check, a prompt, an output, or a network call that belongs to the run of a command needs a guard.
 
 [middlewares.md](references/middlewares.md) has the guards, the other forms, and the order.

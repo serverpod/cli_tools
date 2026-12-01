@@ -92,7 +92,7 @@ A response that is only the directive `:0`, as in the second test, lets the shel
 
 ## Middlewares
 
-Cover each guard of a middleware with the command lines that it separates:
+Cover each guard of a middleware with the command lines that it separates. A middleware that reads a configuration separates the help rows with `CommandLineRun.partial` or `CommandLineRun.isHelp`:
 
 | Command line | Checks that the middleware |
 |---|---|

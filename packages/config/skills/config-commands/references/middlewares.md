@@ -85,9 +85,11 @@ Choose the guard by what the middleware does:
 | The middleware | Guard |
 |---|---|
 | Stores an object that commands or option completers read. No output, no prompt. | None |
-| Reads a mandatory option | `if (context.config.errors.isEmpty)` around the read. On the incomplete command lines of help, action options, and completion, the option may be missing, and reading it throws an `InvalidParseStateError`. |
+| Reads option values from a configuration | Fetch the `CommandLineRun` the runner stored on the provider. Gate the read on `run.partial` or on `run.isHelp`. |
 | Writes output, prompts, or does slow work | Returns at once when `context.runMode == CommandRunMode.completion`. Stdout carries the completion response then. |
 | Applies when a command of the application runs: a login check, an update check, timing | `executedCommand(context)` below |
+
+A missing mandatory value throws an `InvalidParseStateError` when it is read. `partial` is true when a mandatory option, a mandatory group, or a required subcommand was left out, on help, on an action option, on a command that accepts a partial line, and while an option value is completed. Gating on `partial` still runs the middleware for a complete line. `isHelp` is true for `--help` and the `help` command. Those lines are often partial, and this gate leaves help alone even when the line is complete. Either gate is appropriate.
 
 `executedCommand` needs a base class for the commands of the application:
 
@@ -149,6 +151,8 @@ Middlewares.onBeforeRun((context) async {
 ```dart
 Middlewares.withHooks(
   onRun: (context) {
+    final run = context.provider.fetch<CommandLineRun<int>>();
+    if (run.partial) return context;
     final server = context.config.value(GlobalOption.server);
     context.provider.store(createApiClient(server));
     return context;
