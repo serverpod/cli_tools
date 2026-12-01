@@ -532,8 +532,8 @@ await runner.run(args, provider: ContextProvider()..store<Logger>(logger));
 ```
 
 The runner stores a `CommandLineRun` there before the middlewares run. It
-says which command or action option will run, and whether the command line
-has errors, is partial, or asks for help.
+says which command or action option will run, whether the command line is
+complete, partial, or invalid, and whether it asks for help.
 
 #### When middlewares run
 
@@ -560,19 +560,44 @@ The `CommandLineRun` on the provider has what these guards need:
 
 - `command` is the command that runs. `actionOption` is non-null when an
   action option such as `--help` runs in its place.
-- `hasUsageErrors` is true when a configuration on the line has an error. In a
-  run, that is an [incomplete](#incomplete-command-lines) line. In
-  completion it is any error, including the missing value of an option that
-  is being completed as a separate word, as in `--url <TAB>`. A middleware
-  whose stored object is read by option completers reads the options that
-  the object needs, and skips the store when a read throws an
-  `InvalidParseStateError`. A read throws only when that option itself has
-  an error, so the object is also there during such a completion.
-- `isPartial` is true when a mandatory value was left out. In a run that
-  reaches the middlewares outside completion, it is the same as
-  `hasUsageErrors`.
+- `lineState` is the state of the command line, by the worst error on it:
+  `complete`, `partial`, or `invalid`. The next three getters read it.
+- `hasUsageErrors` is true when a configuration on the line has an error:
+  the line is partial or invalid.
+- `isPartial` is true when the only errors are mandatory values that were
+  left out, as on an [incomplete](#incomplete-command-lines) line. In a run
+  that reaches the middlewares outside completion, it is the same as
+  `hasUsageErrors`. In completion, the value that is being completed as a
+  separate word, as in `--url <TAB>`, counts as left out too.
+- `isInvalid` is true when something was written wrongly, such as an unknown
+  option, an invalid value, or options that exclude each other. A middleware
+  sees this in completion only.
 - `isHelp` is true for `--help` and the `help` command, also when the line
   is complete. A middleware that leaves help alone checks it in addition.
+
+A line that is being completed often has an error somewhere, so a
+middleware with the `hasUsageErrors` guard seldom stores its object during
+completion. That suits most middlewares, and it is the simplest guard. A
+middleware whose object is read by
+[option completers](#custom-completion-for-an-option-type) takes a finer
+one:
+
+```dart
+onRun: (final context) {
+  final run = context.provider.fetch<CommandLineRun>();
+  if (!run.isInvalid && context.config.error(DbOption.url) == null) {
+    final url = context.config.value(DbOption.url);
+    context.provider.store(Database(url));
+  }
+  return context;
+},
+```
+
+`isInvalid` stops it when something on the line was written wrongly. Values
+that are left out are normal while the line is being typed, and the
+middleware runs all the same. `error` returns the error of that one option,
+or null, and so tells whether `--url` itself is among the values left out.
+The object is then absent, so the completer uses `maybeFetch`.
 
 The reference [middlewares.md](skills/config-commands/references/middlewares.md)
 of the config-commands skill has the complete table of which command lines

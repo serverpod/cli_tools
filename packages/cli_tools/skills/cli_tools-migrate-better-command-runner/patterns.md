@@ -175,9 +175,21 @@ Middlewares.onBeforeRun((context) {
 });
 ```
 
-`hasUsageErrors` is true in the two cases where a run starts with configuration errors: a command or action option that accepts a partial command line is missing a mandatory value, as `--help` often is, and a completion request for an option value. Reading an option that has an error throws an `InvalidParseStateError`. `isPartial` is true when a mandatory value was left out. `isHelp` is true for `--help` and the `help` command, also on a complete line. A middleware that leaves help alone checks it in addition.
+`hasUsageErrors` is true when a configuration on the line has an error. A run starts with errors when a command or action option that accepts a partial command line is missing a mandatory value, as `--help` often is. An option-value completion can also retain errors: `--project <TAB>` leaves a missing value, while `--project=<TAB>` on an otherwise complete line often has none. Reading an option that has an error throws an `InvalidParseStateError`. `isPartial` is true when the only errors are mandatory values that were left out, and `isInvalid` when something was written wrongly, which a middleware sees in completion only. `isHelp` is true for `--help` and the `help` command, also on a complete line. A middleware that leaves help alone checks it in addition.
 
-While an option is completed as a separate word, as in `--project <TAB>`, that option has no value yet, so `hasUsageErrors` is true. A middleware that stores something that a completer reads takes another guard. It reads the options that the object needs inside a `try`, and skips the store on an `InvalidParseStateError`. A read throws only when that option itself has an error, so the object is there during such a completion.
+A line that is being completed often has an error somewhere, so a middleware with the `hasUsageErrors` guard then stores nothing. That suits most middlewares, and it is the simplest guard. A middleware that stores something that a completer reads takes a finer guard:
+
+```dart
+Middlewares.onBeforeRun((context) {
+  final run = context.provider.fetch<CommandLineRun>();
+  if (run.isInvalid) return;
+  if (context.config.error(DbOption.url) != null) return;
+  final url = context.config.value(DbOption.url);
+  context.provider.store(Database(url));
+});
+```
+
+`isInvalid` stops it when something on the line was written wrongly. Values that are left out are normal on a partial line, and the middleware runs all the same. `error` returns the error of that one option, or null, and so tells whether an option that the middleware reads is among the values left out. The object is then absent, so the completer uses `maybeFetch`.
 
 ### Base command
 

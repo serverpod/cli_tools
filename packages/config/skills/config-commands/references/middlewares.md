@@ -86,30 +86,38 @@ Choose the guard by what the middleware does:
 |---|---|
 | Stores an object that commands or option completers read. No output, no prompt. | None |
 | Reads option values from a configuration | Fetch the `CommandLineRun` that the runner stored on the provider, and skip the read when `run.hasUsageErrors`. |
-| Reads option values, and option completers read the object that it stores | Read the options that the object needs, and skip the store when a read throws an `InvalidParseStateError`, as shown below. A read throws only when that option itself has an error, so the object is also there while `--project <TAB>` is completed, when `run.hasUsageErrors` is true. |
+| Reads option values, and option completers read the object that it stores | Skip the read when `run.isInvalid`, or when `context.config.error(option)` is non-null for an option that it reads, as shown below. Only this kind of middleware needs the finer guard. |
 | Writes output, prompts, or does slow work | Returns at once when `context.runMode == CommandRunMode.completion`. Stdout carries the completion response then. |
 | Applies when a command of the application runs: a login check, an update check, timing | `executedCommand(context)` below |
 
 The `CommandLineRun` describes the command line of the run:
 
+`lineState` is the state of the line by the worst error on it: `CommandLineState.complete`, `partial`, or `invalid`. Three getters read it:
+
 | Getter | True when |
 |---|---|
-| `hasUsageErrors` | A configuration on the line has an error. Reading that option throws an `InvalidParseStateError`. A run starts with errors in two cases: a command or action option that accepts a partial command line is missing a mandatory value, and a completion request for an option value. In completion, an option that is completed as a separate word, as in `--url <TAB>`, has no value yet, and that is an error. |
-| `isPartial` | A mandatory option, a mandatory group, or a required subcommand was left out. In a run that reaches the middlewares outside completion, it is the same as `hasUsageErrors`. |
-| `isHelp` | `--help` or the `help` command runs, also on a complete line. A middleware that leaves help alone checks it in addition. |
+| `hasUsageErrors` | A configuration on the line has an error: the line is partial or invalid. Reading an option that has an error throws an `InvalidParseStateError`. A run starts with errors when a command or action option that accepts a partial command line is missing a mandatory value. An option-value completion can also retain errors: `--url <TAB>` leaves a missing value, while `--url=<TAB>` on an otherwise complete line often has none. |
+| `isPartial` | The only errors are values that were left out: a mandatory option, a mandatory group, or a required subcommand. In a run that reaches the middlewares outside completion, it is the same as `hasUsageErrors`. In completion, the value that is being completed as a separate word, as in `--url <TAB>`, counts as left out too. |
+| `isInvalid` | Something was written wrongly: an unknown option or subcommand, an invalid value, options that exclude each other. A middleware sees this in completion only. |
 
-A middleware whose object option completers read:
+`isHelp` is true when `--help` or the `help` command runs, also on a complete line. A middleware that leaves help alone checks it in addition.
+
+A line that is being completed often has an error somewhere, so a middleware with the `run.hasUsageErrors` guard seldom stores its object during completion. That suits most middlewares, and it is the simplest guard. A middleware whose object option completers read takes a finer one:
 
 ```dart
 Middlewares.onBeforeRun((context) {
-  try {
-    final server = context.config.value(GlobalOption.server);
-    context.provider.store(createApiClient(server));
-  } on InvalidParseStateError {
-    // `--server` is missing or invalid, so this run has no client.
-  }
+  final run = context.provider.fetch<CommandLineRun>();
+  if (run.isInvalid) return;
+  if (context.config.error(GlobalOption.server) != null) return;
+  final server = context.config.value(GlobalOption.server);
+  context.provider.store(createApiClient(server));
 }),
 ```
+
+- `isInvalid` stops it when something on the line was written wrongly. Two options that exclude each other have no error of their own, so only this check catches them.
+- Values that are left out are normal on a partial line, and the middleware runs all the same.
+- `error` returns the error of that one option, or null. It tells whether an option that the middleware reads is among the values left out. Check every option that it reads.
+- The completer fetches the object with `maybeFetch`.
 
 `executedCommand` needs a base class for the commands of the application:
 
