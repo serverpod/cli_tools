@@ -139,7 +139,7 @@ Placement rules:
 
 ### Reach and guards
 
-A root middleware runs for every valid command line, not only when a project command runs. It also runs for `--help`, `help <command>`, action options, the root usage, the built-in `completion` command, and completion requests for an option value. It does not run when the command line has a usage error. The full table is in [behavior-changes.md](behavior-changes.md#which-invocations-reach-which-hook).
+A root middleware runs for every valid command line, not only when a project command runs. It also runs for `--help`, `help <command>`, action options, the root usage, the built-in `completion` command, and completion requests for an option value. It does not run when the command line is rejected for a usage error, such as an unknown option or an invalid value. An accepted partial line, such as `--help` with a missing mandatory option, and an option-value completion still reach it, and `hasUsageErrors` can then be true. The full table is in [behavior-changes.md](behavior-changes.md#which-invocations-reach-which-hook).
 
 Code that moved from a base command ran only when a project command ran. Give it that reach again. This function lives in the file that holds the middlewares. Move it to an extension on `CommandContext` when another file reads it too.
 
