@@ -1,6 +1,8 @@
 import '../../config.dart'
     show
         ArgParseResult,
+        missingOptionValueErrorPrefix,
+        optionAwaitingValue,
         scanAndParseCommands,
         subcommandRequiredErrorPrefix,
         CommandDefinition,
@@ -27,8 +29,8 @@ abstract interface class CommandResolver<O extends OptionDefinition, T> {
   /// option type [O] as the runner.
   ///
   /// Sets the [CommandLineRun] on the [ContextProvider] for the command line.
-  /// It says which command or action option will run and whether the command
-  /// line is partial / has usage errors.
+  /// It says which command or action option will run and the state of the
+  /// command line: complete, partial, or invalid.
   ///
   /// Throws [UsageException] on configuration input errors including
   /// command line arguments, environment variables, and configuration files.
@@ -77,7 +79,12 @@ class StandardCommandResolver<O extends OptionDefinition, T>
 
     final CommandContext<O, T> contexts = contextChain as CommandContext<O, T>;
 
-    final resolvedRun = _resolveRun(contexts);
+    final resolvedRun = _resolveRun(
+      contexts,
+      completedOptionError: runMode == CommandRunMode.completion
+          ? _completedOptionError(args)
+          : null,
+    );
     provider.store(resolvedRun);
 
     throwIfConfigurationErrors(contexts, runMode, resolvedRun);
@@ -173,19 +180,38 @@ class StandardCommandResolver<O extends OptionDefinition, T>
 }
 
 /// Creates a [CommandLineRun] from the chain of [contexts]:
-/// The command or action option that will be invoked, and whether the
-/// contexts' resolution is partial.
+/// The command or action option that will be invoked, and the state of the
+/// command line.
+///
+/// [completedOptionError] is the error of the option whose value is being
+/// completed, see [_completedOptionError].
 CommandLineRun _resolveRun<T>(
-  final CommandContext<OptionDefinition, T> contexts,
-) {
+  final CommandContext<OptionDefinition, T> contexts, {
+  final String? completedOptionError,
+}) {
   final runnable = _resolveRunnable(contexts);
-  final errors = _allErrors(contexts);
   return CommandLineRun(
     command: runnable.command,
     actionOption: runnable.actionOption,
-    hasUsageErrors: errors.isNotEmpty,
-    isPartial: _isPartial(errors),
+    lineState: _lineState(
+      _allErrors(contexts),
+      completedOptionError: completedOptionError,
+    ),
   );
+}
+
+/// The error that the parser records for the last of [args] when that
+/// argument is an option written without its value, or null when the last
+/// argument is not written as such an option.
+///
+/// In completion mode [args] are the words before the one being completed.
+/// An option that ends them is the option whose value is being completed.
+String? _completedOptionError(final Iterable<String> args) {
+  final last = args.lastOrNull;
+  if (last == null) return null;
+  final written = optionAwaitingValue(last);
+  if (written == null) return null;
+  return '$missingOptionValueErrorPrefix$written';
 }
 
 /// The command at which a run of [head]'s chain stops, and the action
@@ -220,11 +246,20 @@ List<String> _allErrors<T>(
   return errors;
 }
 
-/// Whether any of [errors] reports a missing mandatory value.
+/// The state of a command line with the given [errors], by the worst of them.
 ///
-/// An invalid value, such as an unknown option, does not count.
-bool _isPartial(final List<String> errors) {
-  return errors.any(_isMissingValueError);
+/// [completedOptionError] counts as a value that was left out: that value
+/// is still being typed.
+CommandLineState _lineState(
+  final List<String> errors, {
+  final String? completedOptionError,
+}) {
+  if (errors.isEmpty) return CommandLineState.complete;
+  final onlyLeftOut = errors.every(
+    (final error) =>
+        _isMissingValueError(error) || error == completedOptionError,
+  );
+  return onlyLeftOut ? CommandLineState.partial : CommandLineState.invalid;
 }
 
 /// Whether [error] reports a value that was never supplied.

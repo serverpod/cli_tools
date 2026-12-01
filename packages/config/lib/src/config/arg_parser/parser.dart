@@ -19,6 +19,11 @@ const String unknownSubcommandErrorPrefix = 'Unknown subcommand: ';
 /// that cannot run on its own is invoked without a subcommand.
 const String subcommandRequiredErrorPrefix = 'A subcommand is required under ';
 
+/// The start of the [ArgParseResult.errors] message recorded when an option
+/// that takes a value is written without one. The option follows, as it was
+/// written: `--name` or `-n`.
+const String missingOptionValueErrorPrefix = 'Missing value for option: ';
+
 /// Scans the arguments and parses them into an [ArgParseResult]
 /// corresponding to a single set of options.
 ///
@@ -480,7 +485,7 @@ void _assignOption<O extends OptionDefinition>({
     case final MultiOption multiOption:
       final value = _readOptionValue(scannedArgs);
       if (value == null) {
-        result.errors.add('Missing value for option: $written');
+        result.errors.add('$missingOptionValueErrorPrefix$written');
         return;
       }
       final values = target.multiOptions[multiOption] ?? <String>[];
@@ -495,7 +500,7 @@ void _assignOption<O extends OptionDefinition>({
       );
       final value = _readOptionValue(scannedArgs);
       if (value == null) {
-        result.errors.add('Missing value for option: $written');
+        result.errors.add('$missingOptionValueErrorPrefix$written');
         return;
       }
       if (!duplicate) {

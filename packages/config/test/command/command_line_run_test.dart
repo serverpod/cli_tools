@@ -65,6 +65,14 @@ void main() {
         expect(seen?.hasUsageErrors, isFalse);
       });
 
+      test('then the command line is not invalid', () {
+        expect(seen?.isInvalid, isFalse);
+      });
+
+      test('then the state of the command line is complete', () {
+        expect(seen?.lineState, CommandLineState.complete);
+      });
+
       test('then the run is not help', () {
         expect(seen?.isHelp, isFalse);
       });
@@ -119,6 +127,17 @@ void main() {
         expect(provider.fetch<CommandLineRun>().hasUsageErrors, isTrue);
       });
 
+      test('then the command line is not invalid', () {
+        expect(provider.fetch<CommandLineRun>().isInvalid, isFalse);
+      });
+
+      test('then the state of the command line is partial', () {
+        expect(
+          provider.fetch<CommandLineRun>().lineState,
+          CommandLineState.partial,
+        );
+      });
+
       test('then the run is not help', () {
         expect(provider.fetch<CommandLineRun>().isHelp, isFalse);
       });
@@ -148,6 +167,17 @@ void main() {
       test('then the command line has errors', () {
         expect(provider.fetch<CommandLineRun>().hasUsageErrors, isTrue);
       });
+
+      test('then the command line is invalid', () {
+        expect(provider.fetch<CommandLineRun>().isInvalid, isTrue);
+      });
+
+      test('then the state of the command line is invalid', () {
+        expect(
+          provider.fetch<CommandLineRun>().lineState,
+          CommandLineState.invalid,
+        );
+      });
     });
 
     group('when an unknown option is passed without the name', () {
@@ -160,12 +190,16 @@ void main() {
         );
       });
 
-      test('then the command line is partial', () {
-        expect(provider.fetch<CommandLineRun>().isPartial, isTrue);
+      test('then the command line is not partial', () {
+        expect(provider.fetch<CommandLineRun>().isPartial, isFalse);
       });
 
       test('then the command line has errors', () {
         expect(provider.fetch<CommandLineRun>().hasUsageErrors, isTrue);
+      });
+
+      test('then the command line is invalid', () {
+        expect(provider.fetch<CommandLineRun>().isInvalid, isTrue);
       });
     });
   });
@@ -222,6 +256,10 @@ void main() {
 
       test('then the command line has errors', () {
         expect(seen?.hasUsageErrors, isTrue);
+      });
+
+      test('then the command line is not invalid', () {
+        expect(seen?.isInvalid, isFalse);
       });
 
       test('then the run is not help', () {
@@ -605,15 +643,138 @@ void main() {
     });
   });
 
-  group('Given a greet command with an optional name', () {
+  group('Given a profile option of the runner '
+      'and a greet command with optional options', () {
     late CommandLineRun? seen;
+    late List<String> greetErrors;
     late CommandRunner<OptionDefinition, void> runner;
 
     setUp(() {
       seen = null;
+      greetErrors = [];
       runner = CommandRunner<OptionDefinition, void>(
         'tool',
         'Tools',
+        globalOptions: const [StringOption(argName: 'profile')],
+        completion: CompletionSettings(
+          sinks: OutputSinks(out: StringBuffer(), err: StringBuffer()),
+        ),
+        subcommands: [
+          CommandImpl.leafWithRunFunction<OptionDefinition, void>(
+            name: 'greet',
+            description: 'Greet someone',
+            options: const [
+              StringOption(argName: 'name', argAbbrev: 'n'),
+              IntOption(argName: 'times'),
+              FlagOption(argName: 'verbose', argAbbrev: 'v'),
+            ],
+            run: (final _) {},
+          ),
+        ],
+        middlewares: [
+          Middlewares.onBeforeRun((final context) {
+            seen = context.provider.fetch<CommandLineRun>();
+            greetErrors = context.leaf().config.errors.toList();
+          }),
+        ],
+      );
+    });
+
+    group('when the value of the name is completed as a separate word', () {
+      setUp(() async {
+        await runner.run(['__complete', 'greet', '--name', ''], env: const {});
+      });
+
+      test('then the middleware sees a command line with errors', () {
+        expect(seen?.hasUsageErrors, isTrue);
+      });
+
+      test('then the command line is partial', () {
+        expect(seen?.isPartial, isTrue);
+      });
+
+      test('then the command line is not invalid', () {
+        expect(seen?.isInvalid, isFalse);
+      });
+
+      test('then the missing value stays an error of greet', () {
+        expect(greetErrors, ['Missing value for option: --name']);
+      });
+    });
+
+    group('when the value of the name is completed '
+        'after its abbreviation in a cluster', () {
+      setUp(() async {
+        await runner.run(['__complete', 'greet', '-vn', ''], env: const {});
+      });
+
+      test('then the command line is partial', () {
+        expect(seen?.isPartial, isTrue);
+      });
+    });
+
+    group('when the value of the name is completed after an equals sign', () {
+      setUp(() async {
+        await runner.run(['__complete', 'greet', '--name='], env: const {});
+      });
+
+      test('then the middleware sees a command line without errors', () {
+        expect(seen?.hasUsageErrors, isFalse);
+      });
+    });
+
+    group('when the value of the name is completed '
+        'after an invalid value of another option', () {
+      setUp(() async {
+        await runner.run(
+          ['__complete', 'greet', '--times', 'x', '--name', ''],
+          env: const {},
+        );
+      });
+
+      test('then the command line is invalid', () {
+        expect(seen?.isInvalid, isTrue);
+      });
+
+      test('then the command line is not partial', () {
+        expect(seen?.isPartial, isFalse);
+      });
+    });
+
+    group('when the value of the profile is completed '
+        'before a subcommand is named', () {
+      setUp(() async {
+        await runner.run(['__complete', '--profile', ''], env: const {});
+      });
+
+      test('then the command line is partial', () {
+        expect(seen?.isPartial, isTrue);
+      });
+    });
+  });
+
+  group('Given a runner with two options that are mutually exclusive '
+      'and a greet command with an optional name', () {
+    const server = StringOption(
+      argName: 'server',
+      group: MutuallyExclusive('target'),
+    );
+    const url = StringOption(
+      argName: 'url',
+      group: MutuallyExclusive('target'),
+    );
+
+    late CommandLineRun? seen;
+    late String? serverError;
+    late CommandRunner<OptionDefinition, void> runner;
+
+    setUp(() {
+      seen = null;
+      serverError = null;
+      runner = CommandRunner<OptionDefinition, void>(
+        'tool',
+        'Tools',
+        globalOptions: const [server, url],
         completion: CompletionSettings(
           sinks: OutputSinks(out: StringBuffer(), err: StringBuffer()),
         ),
@@ -628,22 +789,41 @@ void main() {
         middlewares: [
           Middlewares.onBeforeRun((final context) {
             seen = context.provider.fetch<CommandLineRun>();
+            serverError = context.config.error(server);
           }),
         ],
       );
     });
 
-    group('when the value of the name is completed', () {
+    group('when the value of the name is completed '
+        'after both of the exclusive options', () {
       setUp(() async {
-        await runner.run(['__complete', 'greet', '--name', ''], env: const {});
+        await runner.run(
+          ['__complete', '--server', 'eu', '--url', 'u', 'greet', '--name='],
+          env: const {},
+        );
       });
 
-      test('then the middleware sees a command line with errors', () {
-        expect(seen?.hasUsageErrors, isTrue);
+      test('then the command line is invalid', () {
+        expect(seen?.isInvalid, isTrue);
       });
 
-      test('then the command line is not partial', () {
-        expect(seen?.isPartial, isFalse);
+      test('then the server option itself has no error', () {
+        expect(serverError, isNull);
+      });
+    });
+
+    group('when the value of the name is completed '
+        'after one of the exclusive options', () {
+      setUp(() async {
+        await runner.run(
+          ['__complete', '--server', 'eu', 'greet', '--name='],
+          env: const {},
+        );
+      });
+
+      test('then the command line has no errors', () {
+        expect(seen?.hasUsageErrors, isFalse);
       });
     });
   });
