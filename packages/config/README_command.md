@@ -456,10 +456,8 @@ final db = CommandImpl.branch<DbOption, int>(
         }
         return context;
       },
-      onFinally: (final context) {
-        context.provider.maybeFetch<Database>()?.close();
-        context.provider.remove<Database>();
-      },
+      onFinally: (final context) =>
+          context.provider.maybeFetch<Database>()?.close(),
     ),
   ],
 );
@@ -532,11 +530,6 @@ Objects that exist before the run can be passed in by the caller:
 ```dart
 await runner.run(args, provider: ContextProvider()..store<Logger>(logger));
 ```
-
-A provider passed to several runs keeps what was stored. Values that belong
-to the caller, such as a logger, stay. Values that a middleware creates for
-one run are released and removed in that middleware's `onFinally`, so a later
-run does not see a stale object when its store is skipped.
 
 The runner stores a `CommandLineRun` there before the middlewares run. It
 says which command or action option will run, whether the command line is

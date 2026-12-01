@@ -74,10 +74,7 @@ BetterCommandRunner<GlobalOption, int> buildRunner({
           context.provider.store<ApiClient>(createApiClient(context.config));
           return context;
         },
-        onFinally: (context) {
-          context.provider.maybeFetch<ApiClient>()?.close();
-          context.provider.remove<ApiClient>();
-        },
+        onFinally: (context) => context.provider.maybeFetch<ApiClient>()?.close(),
       ),
     ],
   );
@@ -192,14 +189,11 @@ Middlewares.withHooks(
     context.provider.store(Database(url));
     return context;
   },
-  onFinally: (context) {
-    context.provider.maybeFetch<Database>()?.close();
-    context.provider.remove<Database>();
-  },
+  onFinally: (context) => context.provider.maybeFetch<Database>()?.close(),
 );
 ```
 
-`isInvalid` stops it when something on the line was written wrongly. Values that are left out are normal on a partial line, and the middleware runs all the same. `error` returns the error of that one option, or null, and so tells whether an option that the middleware reads is among the values left out. The object is then absent, so a completer or a partial-accepting command uses `maybeFetch`. The `onFinally` closes and removes the middleware-owned slot, so a provider reused for a later run does not keep a stale database when the store is skipped.
+`isInvalid` stops it when something on the line was written wrongly. Values that are left out are normal on a partial line, and the middleware runs all the same. `error` returns the error of that one option, or null, and so tells whether an option that the middleware reads is among the values left out. The object is then absent, so a completer or a partial-accepting command uses `maybeFetch`. The `onFinally` closes resources the middleware opened; the caller owns the provider and may read what remains after the run.
 
 ### Base command
 

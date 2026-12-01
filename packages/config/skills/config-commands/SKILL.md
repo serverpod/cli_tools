@@ -198,10 +198,8 @@ final db = CommandImpl.branch<DbOption, int>(
         }
         return context;
       },
-      onFinally: (context) {
-        context.provider.maybeFetch<Database>()?.close();
-        context.provider.remove<Database>();
-      },
+      onFinally: (context) =>
+          context.provider.maybeFetch<Database>()?.close(),
     ),
   ],
 );

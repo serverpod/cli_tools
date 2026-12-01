@@ -174,20 +174,16 @@ Middlewares.withHooks(
     context.provider.store(createApiClient(server));
     return context;
   },
-  onFinally: (context) {
-    context.provider.maybeFetch<ApiClient>()?.close();
-    context.provider.remove<ApiClient>();
-  },
+  onFinally: (context) => context.provider.maybeFetch<ApiClient>()?.close(),
 ),
 ```
 
-`createApiClient` is a parameter of the function that builds the runner. Tests pass a function that returns a fake.
+`createApiClient` is a parameter of the function that builds the runner. Tests pass a function that returns a fake. The `onFinally` closes resources the middleware opened, such as connections or files. The caller owns the provider and may read what remains after the run.
 
 The provider is keyed by the type argument:
 
 - `store<Logger>(StdoutLogger())` is read with `fetch<Logger>()`. Give `store` the type argument whenever the value is a subtype or a fake.
 - `fetch` throws a `ContextValueNotFound`. Use `maybeFetch` where an empty slot is a valid state, such as in an `onFinally` whose `onRun` stores the object only sometimes.
-- A provider passed to several runs keeps what was stored. Values that belong to the caller stay. Values that a middleware creates for one run are released and removed in that middleware's `onFinally`, so a later run does not see a stale object when its store is skipped.
 - Two values of one type share a slot. A derived value, such as a resolved project directory, gets its own class.
 
 When several commands read the same values, an extension on `CommandContext` gives them getters:
