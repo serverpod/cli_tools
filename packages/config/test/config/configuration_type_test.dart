@@ -196,32 +196,69 @@ void main() async {
       },
     );
 
-    test('when passed a non-integer value then it reports an error', () async {
-      final config = Configuration.resolveNoExcept(
-        options: [typedOpt],
-        args: ['--number', '0.45'],
-        env: <String, String>{},
-      );
+    test(
+      'when passed a non-integer value '
+      'then it reports an error that names the value',
+      () async {
+        final config = Configuration.resolveNoExcept(
+          options: [typedOpt],
+          args: ['--number', '0.45'],
+          env: <String, String>{},
+        );
 
-      expect(config.errors, hasLength(1));
-      expect(
-        config.errors.single,
-        contains('Invalid value for option "--number" <integer>'),
-      );
-    });
-    test('when passed a non-number value then it reports an error', () async {
-      final config = Configuration.resolveNoExcept(
-        options: [typedOpt],
-        args: ['--number', 'unicorn'],
-        env: <String, String>{},
-      );
+        expect(
+          config.errors.single,
+          equals(
+            'Invalid value for option "--number" <integer>: '
+            '"0.45" is not an integer',
+          ),
+        );
+      },
+    );
 
-      expect(config.errors, hasLength(1));
-      expect(
-        config.errors.single,
-        contains('Invalid value for option "--number" <integer>'),
-      );
-    });
+    test(
+      'when passed a non-number value '
+      'then it reports an error that names the value',
+      () async {
+        final config = Configuration.resolveNoExcept(
+          options: [typedOpt],
+          args: ['--number', 'unicorn'],
+          env: <String, String>{},
+        );
+
+        expect(
+          config.errors.single,
+          equals(
+            'Invalid value for option "--number" <integer>: '
+            '"unicorn" is not an integer',
+          ),
+        );
+      },
+    );
+
+    test(
+      'when resolving a non-number value '
+      'then the message of the usage exception is a single line',
+      () async {
+        expect(
+          () => Configuration.resolve(
+            options: [typedOpt],
+            args: ['--number', 'unicorn'],
+            env: <String, String>{},
+          ),
+          throwsA(
+            isA<UsageException>().having(
+              (final e) => e.message,
+              'message',
+              equals(
+                'Invalid value for option "--number" <integer>: '
+                '"unicorn" is not an integer.',
+              ),
+            ),
+          ),
+        );
+      },
+    );
   });
 
   group('Given a ranged IntOption', () {
@@ -375,19 +412,25 @@ void main() async {
       },
     );
 
-    test('when passed a non-number value then it reports an error', () async {
-      final config = Configuration.resolveNoExcept(
-        options: [typedOpt],
-        args: ['--number', 'unicorn'],
-        env: <String, String>{},
-      );
+    test(
+      'when passed a non-number value '
+      'then it reports an error that names the value',
+      () async {
+        final config = Configuration.resolveNoExcept(
+          options: [typedOpt],
+          args: ['--number', 'unicorn'],
+          env: <String, String>{},
+        );
 
-      expect(config.errors, hasLength(1));
-      expect(
-        config.errors.single,
-        contains('Invalid value for option "--number" <number>'),
-      );
-    });
+        expect(
+          config.errors.single,
+          equals(
+            'Invalid value for option "--number" <number>: '
+            '"unicorn" is not a number',
+          ),
+        );
+      },
+    );
   });
 
   group('Given a ranged DoubleOption', () {
@@ -925,9 +968,7 @@ void main() async {
       expect(config.errors, hasLength(1));
       expect(
         config.errors.single,
-        startsWith(
-          'Invalid value for option "--many": Invalid number (at character 1)',
-        ),
+        equals('Invalid value for option "--many": "" is not an integer'),
       );
     });
 
@@ -1004,8 +1045,9 @@ void main() async {
         expect(config.errors, hasLength(1));
         expect(
           config.errors.single,
-          startsWith(
-            'Invalid value for option "--many": Invalid radix-10 number (at character 1)',
+          equals(
+            'Invalid value for option "--many": '
+            '"plain-string" is not an integer',
           ),
         );
       },
@@ -1100,9 +1142,7 @@ void main() async {
       expect(config.errors, hasLength(1));
       expect(
         config.errors.single,
-        startsWith(
-          'Invalid value for option "--many": Invalid number (at character 1)',
-        ),
+        equals('Invalid value for option "--many": "" is not an integer'),
       );
     });
 
@@ -1202,9 +1242,7 @@ void main() async {
       expect(config.errors, hasLength(1));
       expect(
         config.errors.single,
-        startsWith(
-          'Invalid value for option "--many": Invalid number (at character 1)',
-        ),
+        equals('Invalid value for option "--many": "" is not an integer'),
       );
     });
 
@@ -1387,6 +1425,99 @@ void main() async {
     },
   );
 
+  group(
+    'Given an option whose parser throws a FormatException with a source',
+    () {
+      const option = _HexOption(argName: 'color');
+
+      group('when the value fails to parse', () {
+        late Configuration config;
+
+        setUp(() {
+          config = Configuration.resolveNoExcept(
+            options: [option],
+            args: ['--color', 'ff00zz'],
+          );
+        });
+
+        test('then the error is a single line', () {
+          expect(config.errors.single, isNot(contains('\n')));
+        });
+
+        test('then the error has the message and the position', () {
+          expect(
+            config.errors.single,
+            equals(
+              'Invalid value for option "--color": '
+              'Not a hexadecimal digit (at character 5)',
+            ),
+          );
+        });
+      });
+
+      test(
+        'when the exception has no message '
+        'then the error says that the format is invalid',
+        () {
+          final config = Configuration.resolveNoExcept(
+            options: [option],
+            args: ['--color', '0x'],
+          );
+
+          expect(
+            config.errors.single,
+            equals('Invalid value for option "--color": Invalid format'),
+          );
+        },
+      );
+
+      test(
+        'when the exception has no offset '
+        'then the error is the message alone',
+        () {
+          final config = Configuration.resolveNoExcept(
+            options: [option],
+            args: ['--color', ''],
+          );
+
+          expect(
+            config.errors.single,
+            equals('Invalid value for option "--color": No digits'),
+          );
+        },
+      );
+    },
+  );
+
+  group(
+    'Given an option whose validator throws a FormatException with a source',
+    () {
+      const option = StringOption(
+        argName: 'color',
+        customValidator: _validateHex,
+      );
+
+      test(
+        'when the value fails to validate '
+        'then the error is a single line with the message and the position',
+        () {
+          final config = Configuration.resolveNoExcept(
+            options: [option],
+            args: ['--color', 'ff00zz'],
+          );
+
+          expect(
+            config.errors.single,
+            equals(
+              'Invalid value for option "--color": '
+              'Not a hexadecimal digit (at character 5)',
+            ),
+          );
+        },
+      );
+    },
+  );
+
   group('Given a MultiOption with a string separator', () {
     const option = MultiOption<String>(
       multiParser: MultiParser(StringParser(), separator: '|'),
@@ -1466,6 +1597,34 @@ class _TestConfigBroker implements ConfigurationBroker {
   Object? valueOrNull(final String key, final Configuration cfg) {
     return entries[key];
   }
+}
+
+/// Parses a hexadecimal number.
+///
+/// Its [FormatException] has the source text, and the offset of the first
+/// character that is not a hexadecimal digit, as the exceptions of the
+/// parsers in `dart:core` have.
+class _HexParser extends ValueParser<int> {
+  const _HexParser();
+
+  @override
+  int parse(final String value) {
+    if (value.isEmpty) throw FormatException('No digits', value);
+    if (value == '0x') throw const FormatException();
+    final invalid = value.indexOf(RegExp('[^0-9a-fA-F]'));
+    if (invalid != -1) {
+      throw FormatException('Not a hexadecimal digit', value, invalid);
+    }
+    return int.parse(value, radix: 16);
+  }
+}
+
+class _HexOption extends ConfigOptionBase<int> {
+  const _HexOption({super.argName}) : super(valueParser: const _HexParser());
+}
+
+void _validateHex(final String value) {
+  const _HexParser().parse(value);
 }
 
 class _RejectValueParser extends ValueParser<String> {
