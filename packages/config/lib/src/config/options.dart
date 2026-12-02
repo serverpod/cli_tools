@@ -839,6 +839,21 @@ class MultiOption<T> extends ConfigOptionBase<List<T>> {
     return super.allowedValues;
   }
 
+  /// The default value as shown in usage.
+  ///
+  /// An empty list is not shown. It is what the user gets from a list option
+  /// that is not given, so there is nothing to tell, and formatted it would
+  /// be the empty string: `(defaults to "")`.
+  /// Set [defaultValueHelp] to show a text for an empty default.
+  @override
+  String? defaultValueString() {
+    final defValue = defaultValue();
+    if (defValue == null) return null;
+    if (defaultValueHelp case final String help) return help;
+    if (defValue.isEmpty) return null;
+    return valueParser.format(defValue);
+  }
+
   @override
   OptionResolutionImpl<List<T>>? _resolveNamedArg(final ParsedArgs? args) {
     if (argName == null || args == null || !args.wasParsed(this)) {

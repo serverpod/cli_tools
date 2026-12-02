@@ -291,6 +291,84 @@ void main() {
     );
   });
 
+  group('Given a multi-option with an empty list as default', () {
+    const option = MultiStringOption(
+      argName: 'tag',
+      helpText: 'A tag. May be repeated.',
+      defaultsTo: [],
+    );
+
+    test('when generating usage then no default is shown', () {
+      expect(
+        _generate(const [option]),
+        _usage(const [
+          '--tag    A tag. May be repeated.',
+        ]),
+      );
+    });
+
+    test('when resolving without a value then the value is the empty list', () {
+      final config = Configuration.resolve(options: const [option]);
+
+      expect(config.value(option), isEmpty);
+    });
+  });
+
+  group(
+    'Given a multi-option with an empty list as default '
+    'and custom default help text',
+    () {
+      test('when generating usage then the custom text is shown', () {
+        expect(
+          _generate(const [
+            MultiStringOption(
+              argName: 'tag',
+              helpText: 'A tag. May be repeated.',
+              defaultsTo: [],
+              defaultValueHelp: 'no tags',
+            ),
+          ]),
+          _usage(const [
+            '--tag    A tag. May be repeated.',
+            '         (defaults to "no tags")',
+          ]),
+        );
+      });
+    },
+  );
+
+  group('Given a multi-option with a non-empty list as default', () {
+    test('when generating usage then the default is shown', () {
+      expect(
+        _generate(const [
+          MultiStringOption(
+            argName: 'tag',
+            helpText: 'A tag. May be repeated.',
+            defaultsTo: ['home', 'work'],
+          ),
+        ]),
+        _usage(const [
+          '--tag    A tag. May be repeated.',
+          '         (defaults to "home,work")',
+        ]),
+      );
+    });
+  });
+
+  group('Given a string option with the empty string as default', () {
+    test('when generating usage then the default is shown', () {
+      expect(
+        _generate(const [
+          StringOption(argName: 'prefix', defaultsTo: ''),
+        ]),
+        _usage(const [
+          '--prefix    ',
+          '            (defaults to "")',
+        ]),
+      );
+    });
+  });
+
   group('Given an option with custom default help text', () {
     test('when generating usage then the custom text is shown', () {
       expect(
