@@ -259,12 +259,19 @@ class ComparableValueOption<V extends Comparable> extends ConfigOptionBase<V> {
   bool valueIsAbove(final V value, final V limit) => value.compareTo(limit) > 0;
 }
 
+/// Parses an integer from a string.
+///
+/// Throws a [FormatException] that names the value if it is not an integer.
 class IntParser extends ValueParser<int> {
   const IntParser();
 
   @override
   int parse(final String value) {
-    return int.parse(value);
+    final result = int.tryParse(value);
+    if (result == null) {
+      throw FormatException('"$value" is not an integer');
+    }
+    return result;
   }
 }
 
@@ -297,12 +304,19 @@ class IntOption extends ComparableValueOption<int> {
   }) : super(valueParser: const IntParser());
 }
 
+/// Parses a floating-point number from a string.
+///
+/// Throws a [FormatException] that names the value if it is not a number.
 class DoubleParser extends ValueParser<double> {
   const DoubleParser();
 
   @override
   double parse(final String value) {
-    return double.parse(value);
+    final result = double.tryParse(value);
+    if (result == null) {
+      throw FormatException('"$value" is not a number');
+    }
+    return result;
   }
 }
 

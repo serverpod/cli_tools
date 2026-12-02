@@ -686,13 +686,18 @@ abstract class ConfigOptionBase<V> implements OptionDefinition<V> {
     return null;
   }
 
+  /// Makes the error message for a value that failed to parse or validate.
+  ///
+  /// Uses the message of [e], and its position in the value when it has one.
+  /// [FormatException.toString] is not used: for an exception with a source,
+  /// such as one from [int.parse], it adds lines with the source text and a
+  /// caret below the message. An error message is a single entry in a list
+  /// of usage errors, so those lines do not belong in it.
   String _makeFormatErrorMessage(final FormatException e) {
-    const prefix = 'FormatException: ';
-    var message = e.toString();
-    if (message.startsWith(prefix)) {
-      message = message.substring(prefix.length);
-    }
-    return _makeErrorMessage(message);
+    final message = e.message.isEmpty ? 'Invalid format' : e.message;
+    final offset = e.offset;
+    final position = offset == null ? '' : ' (at character ${offset + 1})';
+    return _makeErrorMessage('$message$position');
   }
 
   String _makeErrorMessage(final String message) {
