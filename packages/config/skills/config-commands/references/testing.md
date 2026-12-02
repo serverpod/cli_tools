@@ -100,6 +100,7 @@ Cover each guard of a middleware with the command lines that it separates:
 | `['greet', '--help']` and `['help', 'greet']` | Leaves help alone, also without the mandatory options |
 | An action option, such as `['--version']` | Leaves the action option alone |
 | `['__complete', 'greet', '--times', '']` | Writes nothing to stdout in completion mode |
+| `['completion', '--shell', 'bash']` | Writes nothing of its own to stdout. The sink holds the script alone. |
 | A command line with a usage error | Does not run |
 
 A middleware class is also tested on its own: on a small runner with one command that records what it sees.

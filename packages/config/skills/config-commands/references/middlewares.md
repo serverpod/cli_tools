@@ -75,7 +75,7 @@ The `onReturn`, `onError`, and `onFinally` hooks run in the reverse order.
 | No arguments, on a runner with `canRunAsLeafCommand: true` | Yes. `context.leaf().command` is the runner. | | The `runAsLeaf` of the runner, which prints the usage. |
 | A global action option | Yes | No | No |
 | An action option of a command | Yes | From the root through the command that defines it | No |
-| The built-in `completion` command | Yes | | Built-in |
+| The built-in `completion` command, including `install` | Yes. Stdout is the script or the install steps, so a middleware writes nothing there. | | Built-in |
 | A completion request for an option value | Yes. `context.runMode` is `CommandRunMode.completion`. | Yes | No |
 | A completion request for a command name or an option name | No | No | No |
 | A usage error: an unknown command or option, a missing or invalid value, a missing subcommand | No | No | No |
@@ -88,6 +88,7 @@ Choose the guard by what the middleware does:
 | Reads option values from a configuration | Fetch the `CommandLineRun` that the runner stored on the provider, and skip the read when `run.hasUsageErrors`. |
 | Reads option values, and the object must still be there on a partial line: option completers read it, or a command or action option that accepts a partial line needs it | Skip the read when `run.isInvalid`, or when `context.config.error(option)` is non-null for an option that it reads, as shown below. Only this kind of middleware needs the finer guard. |
 | Writes output, prompts, or does slow work | Returns at once when `context.runMode == CommandRunMode.completion`. Stdout carries the completion response then. |
+| Is a middleware of the runner and writes to stdout | Writes nothing when the built-in `completion` command runs. That command writes the script to stdout, and a shell reads the script from there. `context.runMode` is `CommandRunMode.execution`. The command after the runner is a `CompletionCommand`. |
 | Applies when a command of the application runs: a login check, an update check, timing | `executedCommand(context)` below |
 
 The `CommandLineRun` describes the command line of the run:
@@ -118,6 +119,16 @@ Middlewares.onBeforeRun((context) {
 - Values that are left out are normal on a partial line, and the middleware runs all the same.
 - `error` returns the error of that one option, or null. It tells whether an option that the middleware reads is among the values left out. Check every option that it reads.
 - The completer fetches the object with `maybeFetch`.
+
+A middleware of the runner that writes to stdout stays silent for a completion request and for the built-in `completion` command:
+
+```dart
+Middlewares.onBeforeRun((context) {
+  if (context.runMode == CommandRunMode.completion) return;
+  if (context.root().next?.command is CompletionCommand) return;
+  stdout.writeln('starting');
+}),
+```
 
 `executedCommand` needs a base class for the commands of the application:
 
