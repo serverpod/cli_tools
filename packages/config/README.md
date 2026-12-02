@@ -58,12 +58,29 @@ composabilty, extensibility, and ease of use in mind.
 
 ## Skills
 
-Agentic skills for developing with this package are included. See:
-- [config-options](skills/config-options/SKILL.md)
-- [config-commands](skills/config-commands/SKILL.md)
+Agentic skills for developing with this package are included:
+- [config-options](skills/config-options/SKILL.md), for defining and reading
+  options.
+- [config-commands](skills/config-commands/SKILL.md), for building
+  command-line applications with the command framework.
 - [config-migrate-from-args](skills/config-migrate-from-args/SKILL.md), which
   migrates existing code from the `args` package, see
   [Migrating from the args package](#migrating-from-the-args-package).
+
+To install them, add `config` to the dependencies of your package:
+```yaml
+  config: ^1.0.0
+```
+
+Then install the skills of this package, from your repo root:
+```sh
+# One-time: activate the CLI (make sure ~/.pub-cache/bin is on your PATH)
+dart pub global activate skills
+
+skills get --package config
+```
+
+Possibly create a new agent chat so that new skills get included.
 
 ## Configuration overview
 
@@ -151,23 +168,9 @@ you, so that it no longer imports `args`:
 - `CommandRunner` and `Command` become the
   [command framework](README_command.md) of this package.
 
-```sh
-# One-time: activate the CLI (make sure ~/.pub-cache/bin is on your PATH)
-dart pub global activate skills
-```
-
-Add `config` to the dependencies of your package:
-```yaml
-  config: ^1.0.0
-```
-
-Install the skills of this package, from your repo root:
-```sh
-skills get --package config
-```
-
-Possibly create a new agent chat so that new skills get included.
-Prompt your agent to perform the migration by pointing it at your package:
+Add `config: ^1.0.0` to the dependencies of your package and install the
+skills, as [Skills](#skills) describes. Then prompt your agent to perform the
+migration by pointing it at your package:
 ```
 /config-migrate-from-args packages/my_tool
 ```

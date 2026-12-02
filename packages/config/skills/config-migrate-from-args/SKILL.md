@@ -115,7 +115,7 @@ Done when the scratch directory has one capture per listed invocation, and a not
 
 ### 4. Add `config`
 
-1. Add `config` 1.0 to the dependencies in `pubspec.yaml`. Use the newest published version, pre-releases included.
+1. Add `config: ^1.0.0` to the dependencies in `pubspec.yaml`, if it is not there yet.
 2. `config` needs Dart SDK 3.9 or later. Raise the SDK constraint of the package when it is lower. When that takes the package past language version 3.7, `dart format` changes its style for every file: if step 3 found the package formatted, run `dart format` on the whole package now, as a change of its own.
 3. Leave `args` in `pubspec.yaml` until step 7.
 4. Run `dart pub get`.

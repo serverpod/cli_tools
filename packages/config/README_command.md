@@ -1163,6 +1163,8 @@ Agentic skills for developing with this package are included:
 - [config-migrate-from-args](skills/config-migrate-from-args/SKILL.md), which
   migrates existing code from the `args` package.
 
+See [Skills](README.md#skills) for how to install them.
+
 See also:
 
 - [example/command_example.dart](example/command_example.dart), a complete

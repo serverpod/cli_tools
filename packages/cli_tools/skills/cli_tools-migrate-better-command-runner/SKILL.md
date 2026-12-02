@@ -86,7 +86,7 @@ Done when the scratch directory has one capture per listed invocation, and a not
 
 ### 4. Port to the new API
 
-1. Set `cli_tools` to 0.15 and `config` to 1.0 in `pubspec.yaml`. Use the newest published versions, pre-releases included. Both packages need Dart SDK 3.9 or later. Remove `args` when no other code imports it.
+1. Set `cli_tools` to `^0.15.0` and `config` to `^1.0.0` in `pubspec.yaml`. Both packages need Dart SDK 3.9 or later. Remove `args` when no other code imports it.
 2. Replace each old member with its entry in [api-map.md](api-map.md). This covers group D, and it moves `env` from the runner constructor to `run`.
 3. Delete `invocation` overrides that restate the generated synopsis. The api-map row says when to keep one.
 4. Change each class that extends `UsageException` (group E) to extend `CommandUsageException`, and pass the command at each throw. Remove the entry point code that prints a caught `UsageException`: the framework prints it now. Where that code printed more than the message, such as a hint field, put that text in the message or give the runner a custom exception printer. Code that only sent the usage or the error somewhere else sets `OutputSinks.out` and `OutputSinks.err`. See [patterns.md](patterns.md#project-subclasses-of-usageexception) and [patterns.md](patterns.md#where-output-goes).
