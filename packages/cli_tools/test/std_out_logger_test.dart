@@ -175,5 +175,45 @@ void main() {
       );
       expect(stderr.output, '');
     });
+
+    test('when logging a message longer than the terminal width '
+        'then the message is wrapped at spaces', () async {
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.info('  ${'a' * 70} ${'b' * 9} c'),
+      );
+
+      expect(stdout.output, '  ${'a' * 70}\n${'b' * 9} c\n');
+      expect(stderr.output, '');
+    });
+
+    test('when logging a message with ANSI escape codes '
+        'that fits the terminal width '
+        'then the message is not wrapped', () async {
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.info('\x1B[1m${'a' * 70}\x1B[0m ${'b' * 9}'),
+      );
+
+      expect(stdout.output, '\x1B[1m${'a' * 70}\x1B[0m ${'b' * 9}\n');
+      expect(stderr.output, '');
+    });
+
+    test('when logging a message with ANSI escape codes in a box '
+        'that fits the box width '
+        'then the message is not wrapped', () async {
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.info(
+          '\x1B[1m${'a' * 66}\x1B[0m ${'b' * 9}',
+          type: const BoxLogType(),
+        ),
+      );
+
+      expect(
+        stdout.output,
+        '┌${'─' * 78}┐\n'
+        '│ \x1B[1m${'a' * 66}\x1B[0m ${'b' * 9} │\n'
+        '└${'─' * 78}┘\n',
+      );
+      expect(stderr.output, '');
+    });
   });
 }

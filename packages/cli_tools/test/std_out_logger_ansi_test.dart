@@ -60,6 +60,17 @@ void main() {
       );
       expect(stderr.output, '');
     });
+    test('when logging a warning message that fits the terminal width '
+        'then the colored message is not wrapped', () async {
+      final message = '${'a' * 70} ${'b' * 9}';
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.warning(message),
+        ansiSupported: true,
+      );
+
+      expect(stdout.output, '$yellow$message$reset\n');
+      expect(stderr.output, '');
+    });
   });
 
   group('Given a StdOutLogger with ANSI support '

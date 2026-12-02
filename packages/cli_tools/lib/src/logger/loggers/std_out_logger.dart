@@ -1,8 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:super_string/super_string.dart';
-
 import '../helpers/ansi_style.dart';
 import '../helpers/progress.dart';
 import '../logger.dart';
@@ -283,37 +281,36 @@ class StdOutLogger extends Logger {
   }
 }
 
-/// wrap text based on column width
+/// Wraps each line of [text] at spaces, so that no line is longer than
+/// [columnWidth] as shown in a terminal. A word that is longer than
+/// [columnWidth] gets a line of its own. Leading spaces are kept, and
+/// trailing spaces are removed.
 String _wrapText(final String text, final int columnWidth) {
-  final textLines = text.split('\n');
-  final List<String> outLines = [];
-  for (var line in textLines) {
-    final leadingTrimChar = _tryGetLeadingTrimmableChar(line);
-    // wordWrap(...) uses trim as part of its implementation which removes all
-    // leading trimmable characters.
-    // In order to preserve them we temporarily replace the first char with a
-    // non trimmable character.
-    if (leadingTrimChar != null) {
-      line = '@${line.substring(1)}';
-    }
-
-    var wrappedLine = line.wordWrap(width: columnWidth);
-
-    if (leadingTrimChar != null) {
-      wrappedLine = '$leadingTrimChar${wrappedLine.substring(1)}';
-    }
-    outLines.add(wrappedLine);
-  }
-
-  return outLines.join('\n');
+  return text
+      .split('\n')
+      .map((final line) => _wrapLine(line, columnWidth))
+      .join('\n');
 }
 
-String? _tryGetLeadingTrimmableChar(final String text) {
-  if (text.isNotEmpty && text.first.trim().isEmpty) {
-    return text.first;
+String _wrapLine(final String line, final int columnWidth) {
+  final words = line.trimRight().split(' ');
+  final lines = <String>[];
+  var current = words.first;
+  var currentLength = _visibleLength(current);
+  for (final word in words.skip(1)) {
+    final wordLength = _visibleLength(word);
+    if (currentLength + 1 + wordLength > columnWidth &&
+        current.trim().isNotEmpty) {
+      lines.add(current.trimRight());
+      current = word;
+      currentLength = wordLength;
+    } else {
+      current = '$current $word';
+      currentLength += 1 + wordLength;
+    }
   }
-
-  return null;
+  lines.add(current);
+  return lines.join('\n');
 }
 
 /// Matches ANSI escape sequences: CSI sequences, such as colors, and OSC
