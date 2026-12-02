@@ -43,7 +43,7 @@ An `invocation` getter that only puts `runner.executableName` in front of a fixe
 
 Both forms extend `Command<O, T>` and can be mixed in one tree. When the person chose `CommandImpl`, a command with a getter that is computed at run time still extends `BridgeCommand`.
 
-A `BridgeCommand` reads these getters once, when the command is first used, and keeps the result. That suits a text that is computed once. A command whose texts must change while the program runs, such as between two runs of one runner, overrides `usageDefinition`, and `aliasesDefinition` for its aliases, in place of the getters.
+A `BridgeCommand` reads these getters once, when the command is first used, and keeps the result. That suits a text that is computed once. A command whose texts must change while the program runs, such as between two runs of one runner, also overrides `usageDefinition`, and `aliasesDefinition` for its aliases, so that each read builds the definition from the getters again. The getters stay, for the code that reads them.
 
 The rest of this file applies to both forms, except where a table has a column for each.
 
@@ -106,7 +106,7 @@ The runner of `config` has no `runCommand(ArgResults)` to override. Logic for al
 | `runCommand`: code before `super.runCommand` | `Middlewares.onBeforeRun` on the runner |
 | `runCommand`: code after it, or in a `finally` | `Middlewares.onReturn`, or `Middlewares.onFinally` |
 | `runCommand`: a `try` with `catch` around it | `Middlewares.onError` on the runner, as its first middleware |
-| `run`: the same kinds of code around `super.run` | The same middlewares, for code that is about the run of a command. A middleware does not run when the command line has a usage error, and the code around `super.run` did. Code that must run then too, such as a `finally` that releases a resource, moves to the caller of `run`, around the call. So does code that changes the list of arguments. |
+| `run`: the same kinds of code around `super.run` | The same middlewares, for code that is about the run of a command. A middleware does not run when the command line has a usage error, and the code around `super.run` did. Code that must run then too, such as a `finally` that releases a resource, stays in a `run` override where the runner subclass stays, and otherwise moves to the caller of `run`, around the call. Code that changes the list of arguments is placed in the same way. |
 | `parse` | Remove the override. Code that changes the list of arguments moves to the caller of `run`. A check of the parsed results becomes a definition where one exists: [options.md](options.md#checks-that-become-definitions). Otherwise it becomes a `Middlewares.onBeforeRun` on the runner that throws a `CommandUsageException`. |
 | `printUsage`, to send the usage somewhere else | `OutputSinks`: see [The entry point](#the-entry-point). |
 
@@ -356,7 +356,7 @@ A program that calls `ArgParser.addCommand` and tests `results.command` becomes 
 | The top parser | A `CommandRunner`. Its options are the `globalOptions:`. |
 | `parser.addCommand('commit')` and the options of the parser that it returns | A command with the name `commit`. Use `CommandImpl.leafWithRunFunction<CommitOption, T>(name:, description:, options:, run:)` when the code of the command is a function, and a class otherwise. |
 | The `switch` on `results.command?.name` | Remove it. The `run` of each command calls the code of its case. |
-| The code for `results.command == null` | By what it did. It printed the usage: `canRunAsLeafCommand: true` on the runner. It reported an error: nothing, a usage error is the default. It did work of its own: a runner subclass with `canRunAsLeafCommand: true` that overrides `runAsLeaf` with that work. |
+| The code for `results.command == null` | By what it did. It printed the usage to stdout and ended without an error: `canRunAsLeafCommand: true` on the runner. It reported a usage error: nothing, that is the default. Anything else, such as the usage on stderr with an exit code of its own, or work of its own: a runner subclass with `canRunAsLeafCommand: true` that overrides `runAsLeaf` with that code. |
 | Hand-written code for `help` and for unknown commands | Remove it. Both are built in. |
 
 `addCommand` had no description. Write one line for each command from the docs or the comments of the program, and list those lines in the report.
