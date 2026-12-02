@@ -56,8 +56,8 @@ enum CliOption<V extends Object> implements OptionDefinition<V> {
 |---|---|
 | `addFlag('x')` | `FlagOption(argName: 'x', defaultsTo: false)` |
 | `addOption('x')` | `StringOption(argName: 'x')`, or a typed option: see [Choose the option type](#choose-the-option-type) |
-| `addMultiOption('x')` | `MultiStringOption(argName: 'x')` |
-| `addMultiOption('x', splitCommas: false)` | `MultiStringOption.noSplit(argName: 'x')` |
+| `addMultiOption('x')` | `MultiStringOption(argName: 'x', defaultsTo: [])` |
+| `addMultiOption('x', splitCommas: false)` | `MultiStringOption.noSplit(argName: 'x', defaultsTo: [])` |
 | `addSeparator('Output')` | `group: outputGroup` on each option between that separator and the next one, with `const outputGroup = OptionGroup('Output');` declared once. The usage lists the options without a group first, then each group under its name. |
 | `addCommand('x')` | A command of the command framework: [commands.md](commands.md#parser-commands) |
 
@@ -84,7 +84,7 @@ enum CliOption<V extends Object> implements OptionDefinition<V> {
 |---|---|---|
 | `addFlag` without `defaultsTo` is false. | A `FlagOption` without `defaultsTo` is null. | `defaultsTo: false` |
 | `addFlag(defaultsTo: null)` is null until the flag is given. | The same as a `FlagOption` without `defaultsTo`. | No default. Read it with `optionalValue`. |
-| `addMultiOption` without `defaultsTo` is the empty list. | A `MultiStringOption` without `defaultsTo` is null. | No default. Read it with `config.optionalValue(CliOption.x) ?? const []`. A default of `[]` would show as `(defaults to "")` in the usage. |
+| `addMultiOption` without `defaultsTo` is the empty list. | A `MultiStringOption` without `defaultsTo` is null. | `defaultsTo: []`. The option is then read with `value`, and the usage shows no default for it. |
 
 ### Callbacks
 
@@ -255,7 +255,7 @@ When such a function or class is exported from a library under `lib/`, the chang
 | `parser.parse([...])`, then expectations on the results | `Configuration.resolve(options: CliOption.values, args: [...], env: const {})`, then expectations on `config.value(...)`. The expected values have the types of the options. Pass `ignoreUnexpectedPositionalArgs: true` when the program does. |
 | `expect(() => parser.parse([...]), throwsFormatException)` | `throwsA(isA<UsageException>())` |
 | An expected message of `args` | The message of `config`. [behavior-changes.md](behavior-changes.md#messages) has both. |
-| An expected message of a conversion or a check that a definition replaced | The message of `config` for that definition. Match its start, up to the colon, so that the test does not depend on the detail. |
+| An expected message of a conversion or a check that a definition replaced | The message of `config` for that definition. [behavior-changes.md](behavior-changes.md#changes-from-definitions) has them. |
 | An expected usage text | The new text, taken from the migrated program. |
 | A command line in a syntax that is no longer valid, such as `-m3` | The same command line in the new syntax: `-m 3`. A test that is about the old syntax itself expects the usage error. |
 

@@ -147,7 +147,7 @@ These follow from what [options.md](options.md) tells the migration to do: an op
 
 | Change | Before | After |
 |---|---|---|
-| The message for a bad value of a typed option | The message of the program, or an uncaught exception | A usage error of `config`, which starts with `Invalid value for option "--limit" <integer>:` |
+| The message for a bad value of a typed option | The message of the program, or an uncaught exception | A usage error of `config`: `Invalid value for option "--limit" <integer>: "many" is not an integer.` For a `DoubleOption` it ends with `is not a number.` |
 | The message of a check that became `min` or `max` | The message of the program | `Invalid value for option "--limit" <integer>: 0 is below the minimum (1)` |
 | The message for a missing or extra positional word | The message of the program | `Positional argument {0} is mandatory.`, or `Unexpected positional argument(s): 'b'` |
 | A `FileOption` or a `DirOption` gets a path of the other kind | What the program did with that path | A usage error: `Path "lib" is not a file.` |

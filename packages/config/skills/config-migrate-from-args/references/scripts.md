@@ -168,6 +168,7 @@ enum CliOption<V extends Object> implements OptionDefinition<V> {
     MultiStringOption(
       argName: 'define',
       argAbbrev: 'D',
+      defaultsTo: [],
       helpText: 'A definition.',
     ),
   );
@@ -208,7 +209,7 @@ void main(List<String> arguments) {
   final output = config.value(CliOption.output);
   final port = config.value(CliOption.port);
   final mode = config.value(CliOption.mode);
-  final defines = config.optionalValue(CliOption.define) ?? const [];
+  final defines = config.value(CliOption.define);
   final inputs = config.remainingPosArgs;
   // ...
 }
