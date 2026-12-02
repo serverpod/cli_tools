@@ -108,7 +108,7 @@ Done when each choice has an answer in the notes.
 Steps 1 and 2 edit nothing, so the code is still unmigrated.
 
 1. Run the analyzer and the tests. Note every failure that exists already. Note whether `dart format` leaves the package unchanged.
-2. Keep a copy of the unmigrated package in the scratch directory until the report is written. `git worktree add` gives one when the working tree has no uncommitted changes. Otherwise copy the directory, so that the copy has those changes too. A baseline invocation that turns out to be missing is captured from it.
+2. Keep a copy of the unmigrated code in the scratch directory until the report is written. `git worktree add` gives one when the working tree has no uncommitted changes. Otherwise copy the working tree of the whole repository, not only the package: the copy then has those changes too, and its path dependencies still resolve. A baseline invocation that turns out to be missing is captured from it.
 3. Capture stdout, stderr, and the exit code of the invocations listed in [behavior-changes.md](references/behavior-changes.md#baseline-invocations), for each program. Write one file for each invocation, so that step 8 can write the same files again and compare them.
 
 Done when the scratch directory has one capture per listed invocation, and a note for each invocation that was skipped and why.
