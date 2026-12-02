@@ -554,6 +554,7 @@ run for some of these. A middleware has to take that into account:
 |---|---|
 | Reads option values from a configuration | Skip the read when `hasUsageErrors` of the `CommandLineRun` is true. Reading an option that has an error throws an `InvalidParseStateError`. When the object must still be there on a [partial](#incomplete-command-lines) line — for option completers, or for a command or action option that accepts a partial line and needs it — use the finer guard below instead. |
 | Prints, prompts, or does slow work | Skip it when `context.runMode == CommandRunMode.completion`. Standard output then carries the completion response. |
+| Is a middleware of the runner and writes to standard output | Write nothing when the built-in `completion` command runs. That command writes the script to standard output, and a shell reads the script from there. `context.runMode` is `CommandRunMode.execution`. The command after the runner is a `CompletionCommand`: `context.root().next?.command is CompletionCommand`. |
 | Applies only when a command of the application runs, such as a login check or analytics | Also skip it when an action option runs (`actionOption` of the `CommandLineRun` is non-null), and when its `command` is not one of the application's commands. |
 
 The `CommandLineRun` on the provider has what these guards need:
@@ -841,7 +842,12 @@ The completion output must be the only output on standard output. After a
 completion response or script has been written, `runner.run` returns null,
 and anything the program then prints would corrupt it. A program that prints
 after `run` returns should set `CompletionSettings(exitAfterResponse: true)`:
-the process then exits as soon as the completion output is written.
+the process then exits as soon as the completion output is written. The
+middlewares of the runner also run for the `completion` command, and they
+write nothing to standard output: their output would land in the script, or
+in the steps that `completion install` prints. `context.runMode` is
+`CommandRunMode.execution` for that command. See
+[When middlewares run](#when-middlewares-run).
 
 ### What gets completed
 
