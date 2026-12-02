@@ -293,7 +293,7 @@ String _wrapText(final String text, final int columnWidth) {
 }
 
 String _wrapLine(final String line, final int columnWidth) {
-  final words = line.trimRight().split(' ');
+  final words = _splitAtSpaces(line.trimRight());
   final lines = <String>[];
   var current = words.first;
   var currentLength = _visibleLength(current);
@@ -318,6 +318,26 @@ String _wrapLine(final String line, final int columnWidth) {
 final _ansiEscapeSequence = RegExp(
   r'\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\))',
 );
+
+/// Matches a space or an ANSI escape sequence. Since an escape sequence is
+/// matched as a whole, a space inside one is not matched on its own.
+final _spaceOrAnsiEscapeSequence = RegExp(
+  '${_ansiEscapeSequence.pattern}| ',
+);
+
+/// Splits [line] at the spaces that are not inside ANSI escape sequences.
+List<String> _splitAtSpaces(final String line) {
+  final words = <String>[];
+  var start = 0;
+  for (final match in _spaceOrAnsiEscapeSequence.allMatches(line)) {
+    if (match[0] == ' ') {
+      words.add(line.substring(start, match.start));
+      start = match.end;
+    }
+  }
+  words.add(line.substring(start));
+  return words;
+}
 
 /// Returns the length of [text] as shown in a terminal, which is the length
 /// without ANSI escape sequences.

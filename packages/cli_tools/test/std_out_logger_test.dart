@@ -215,5 +215,22 @@ void main() {
       );
       expect(stderr.output, '');
     });
+
+    test('when logging a message with an ANSI escape sequence '
+        'that contains a space '
+        'then the message is not wrapped inside the sequence', () async {
+      final message = '\x1B]0;${'a' * 75} b\x07hello';
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.info(message, type: const BoxLogType()),
+      );
+
+      expect(
+        stdout.output,
+        '┌───────┐\n'
+        '│ $message │\n'
+        '└───────┘\n',
+      );
+      expect(stderr.output, '');
+    });
   });
 }
