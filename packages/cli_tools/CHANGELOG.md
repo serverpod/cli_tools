@@ -1,3 +1,8 @@
+## 0.15.0-beta.5
+
+ - **FEAT**(command): CommandLineRun tracks run and resolution status ([#175](https://github.com/serverpod/cli_tools/issues/175)). ([c071f9e7](https://github.com/serverpod/cli_tools/commit/c071f9e72d4bf1706df4153d80f43d6e65264141))
+ - **DOCS**(config): Add agent skill for migrating from the args package ([#176](https://github.com/serverpod/cli_tools/issues/176)). ([a52ac1b7](https://github.com/serverpod/cli_tools/commit/a52ac1b7fb616c4f11289736875228caffad509f))
+
 ## 0.15.0-beta.4
 
  - **FIX**(command): Make action options exclusive relative to other subcommands ([#164](https://github.com/serverpod/cli_tools/issues/164)). ([83e74739](https://github.com/serverpod/cli_tools/commit/83e7473915364395445458f283a46e63fbdce341))

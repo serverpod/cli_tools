@@ -1,3 +1,11 @@
+## 1.0.0-beta.5
+
+ - **FIX**(config): Leave an empty list default out of the usage text ([#178](https://github.com/serverpod/cli_tools/issues/178)). ([f2644b3a](https://github.com/serverpod/cli_tools/commit/f2644b3a621e5ff077942d44bb917a29d53e94f4))
+ - **FIX**(config): Report a bad number value on one line that names the value ([#177](https://github.com/serverpod/cli_tools/issues/177)). ([23586e29](https://github.com/serverpod/cli_tools/commit/23586e29d31f04b0df95c585b3d3e700708a5418))
+ - **FEAT**(command): CommandLineRun tracks run and resolution status ([#175](https://github.com/serverpod/cli_tools/issues/175)). ([c071f9e7](https://github.com/serverpod/cli_tools/commit/c071f9e72d4bf1706df4153d80f43d6e65264141))
+ - **DOCS**(config): Add agent skill for migrating from the args package ([#176](https://github.com/serverpod/cli_tools/issues/176)). ([a52ac1b7](https://github.com/serverpod/cli_tools/commit/a52ac1b7fb616c4f11289736875228caffad509f))
+ - **DOCS**(config): New README_command.md ([#173](https://github.com/serverpod/cli_tools/issues/173)). ([ed634a6b](https://github.com/serverpod/cli_tools/commit/ed634a6b77ff062312d66c94c9bc94784cd63c9c))
+
 ## 1.0.0-beta.4
 
  - **REFACTOR**(config): Removed direct dependency on args UsageException ([#171](https://github.com/serverpod/cli_tools/issues/171)). ([bc83cc61](https://github.com/serverpod/cli_tools/commit/bc83cc61c6083dec9388b4e6ef2756276c4b776d))
