@@ -21,14 +21,22 @@ class StdOutLogger extends Logger {
     };
   }
 
+  static const String _ansiReset = '\x1B[0m';
+
   static String _styleByLevel(final String message, final LogLevel level) {
-    return switch (level) {
-      LogLevel.debug => AnsiStyle.darkGray.wrap(message),
-      LogLevel.info => message,
-      LogLevel.warning => AnsiStyle.yellow.wrap(message),
-      LogLevel.error => AnsiStyle.red.wrap(message),
-      LogLevel.nothing => message,
+    final style = switch (level) {
+      LogLevel.debug => AnsiStyle.darkGray,
+      LogLevel.warning => AnsiStyle.yellow,
+      LogLevel.error => AnsiStyle.red,
+      LogLevel.info || LogLevel.nothing => null,
     };
+    if (style == null || !ansiSupported) return message;
+
+    // A reset in the message would end the level color for the rest of the
+    // message, so the color is set again after each reset.
+    return style.wrap(
+      message.replaceAll(_ansiReset, '$_ansiReset${style.ansiCode}'),
+    );
   }
 
   Progress? trackedAnimationInProgress;

@@ -71,6 +71,27 @@ void main() {
       expect(stdout.output, '$yellow$message$reset\n');
       expect(stderr.output, '');
     });
+    test('when logging a warning message in a box '
+        'with a reset code in the message '
+        'then the level color continues after the reset', () async {
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.warning(
+          '\x1B[1mbold$reset text',
+          type: const BoxLogType(),
+        ),
+        ansiSupported: true,
+      );
+
+      expect(
+        stdout.output,
+        '$yellow'
+        '┌───────────┐\n'
+        '│ \x1B[1mbold$reset$yellow text │\n'
+        '└───────────┘'
+        '$reset\n',
+      );
+      expect(stderr.output, '');
+    });
   });
 
   group('Given a StdOutLogger with ANSI support '
