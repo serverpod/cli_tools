@@ -131,6 +131,37 @@ void main() {
     );
   });
 
+  group('Given a runner with a positional regular option', () {
+    const path = StringOption(argName: 'path', argPos: 0, mandatory: true);
+    final runner = CommandRunner<OptionDefinition, void>(
+      'tool',
+      'Tools',
+      options: [path],
+    );
+
+    test('when reading options then the option is included', () {
+      expect(runner.options, [path]);
+    });
+
+    test('when reading global options then there are none', () {
+      expect(runner.globalOptions, isEmpty);
+    });
+
+    test(
+      'when resolving a command line with a positional argument '
+      'then the option has that value',
+      () {
+        final context = runner.resolveConfigurations(
+          ['lib/main.dart'],
+          const {},
+          ContextProvider(),
+        );
+
+        expect(context?.config.value(path), 'lib/main.dart');
+      },
+    );
+  });
+
   group('Given a runner with a build command', () {
     late Command<OptionDefinition, void> build;
     late CommandRunner<OptionDefinition, void> runner;

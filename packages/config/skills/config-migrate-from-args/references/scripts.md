@@ -285,9 +285,8 @@ class CliRunner extends CommandRunner<CliOption, int> {
         'mytool',
         'Builds the inputs.',
         invocation: 'mytool [options] <input>...',
-      ) {
-    CliOption.values.forEach(addOption);
-  }
+        options: CliOption.values,
+      );
 
   @override
   bool get ignoreUnexpectedPositionalArgs => true;
@@ -325,7 +324,7 @@ What becomes of each piece of the old program:
 | `ArgParser(usageLineLength: n)` | `usageOutput: UsageOutputHandler(usageSettings: UsageSettings(usageLineLength: n))` |
 | A standalone `--` before the words that are not options | `parserSettings: const ParserSettings(doubleDashHandling: DoubleDashHandling.passThroughRest)`, when the program reads positional words |
 
-- **Options.** The constructor adds the options with `addOption`. Options that are added this way may be positional.
+- **Options.** The constructor passes the options as `options:`. These may be positional.
 - **The description.** The second argument of the runner is the description of the program, and the usage starts with it. The old program may have had none. Take it from the `description` in `pubspec.yaml` or from the README, and list it in the report.
 - **Where the classes go.** The option enum and the action options go where the `add` calls were. The runner class goes in the same file, so that the tests can create it. `main` stays where it was.
 - **Output.** Help goes to stdout, and usage errors go to stderr. When the old program printed usage errors to stdout and its callers read them there, the runner gets `usageOutput: UsageOutputHandler(sinks: OutputSinks(err: stdout))`. When tests read the usage or the errors, the constructor of the runner takes the sinks as parameters: skill `config-commands`, `references/single-command.md`.

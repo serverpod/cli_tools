@@ -23,7 +23,8 @@ The package source is the authority on signatures. After `dart pub get`, take th
 - `lib/src/config/options.dart`: the doc comment of `ConfigOptionBase` lists what every option supports.
 - `lib/src/config/option_types.dart`, `date_time_options.dart`, and `file_system_options.dart`: the option types and the input formats they accept.
 - `lib/src/config/configuration.dart`: `Configuration`.
-- `example/main.dart`: a complete program.
+- `example/main.dart`: a complete program, on a `CommandRunner` without subcommands.
+- `example/config_file_example.dart`: a complete program that calls `Configuration.resolve`.
 
 ## Define the options
 
