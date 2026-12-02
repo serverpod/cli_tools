@@ -301,14 +301,14 @@ String _wrapText(final String text, final int columnWidth) {
 }
 
 String _wrapLine(final String line, final int columnWidth) {
-  final words = _splitAtSpaces(line.trimRight());
+  final words = _splitAtSpaces(_trimRightVisible(line));
   final lines = <String>[];
   var current = words.first;
   var currentLength = _visibleLength(current);
   for (final word in words.skip(1)) {
     final wordLength = _visibleLength(word);
     if (currentLength + 1 + wordLength > columnWidth &&
-        current.trim().isNotEmpty) {
+        _hasVisibleText(current)) {
       lines.add(current.trimRight());
       current = word;
       currentLength = wordLength;
@@ -346,6 +346,29 @@ List<String> _splitAtSpaces(final String line) {
   words.add(line.substring(start));
   return words;
 }
+
+/// Matches the end of a line that has only spaces and ANSI escape sequences.
+final _trailingSpacesAndAnsiEscapeSequences = RegExp(
+  '(?:${_ansiEscapeSequence.pattern}| )*\$',
+);
+
+/// Removes the trailing whitespace of [line], also when it is followed by
+/// ANSI escape sequences, such as the reset at the end of a colored line.
+/// The escape sequences are kept.
+String _trimRightVisible(final String line) {
+  final trimmed = line.trimRight();
+  final trailing = _trailingSpacesAndAnsiEscapeSequences.firstMatch(trimmed)!;
+  return trimmed.substring(0, trailing.start) +
+      trailing[0]!.replaceAllMapped(
+        _spaceOrAnsiEscapeSequence,
+        (final match) => match[0] == ' ' ? '' : match[0]!,
+      );
+}
+
+/// Returns true if [text] has a character other than whitespace outside
+/// ANSI escape sequences.
+bool _hasVisibleText(final String text) =>
+    text.replaceAll(_ansiEscapeSequence, '').trim().isNotEmpty;
 
 /// Returns the length of [text] as shown in a terminal, which is the length
 /// without ANSI escape sequences.

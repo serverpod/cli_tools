@@ -92,6 +92,29 @@ void main() {
       );
       expect(stderr.output, '');
     });
+    test('when logging a warning message with a trailing space '
+        'that fits the terminal width without the space '
+        'then the colored message is not wrapped', () async {
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.warning('${'a' * 80} '),
+        ansiSupported: true,
+      );
+
+      expect(stdout.output, '$yellow${'a' * 80}$reset\n');
+      expect(stderr.output, '');
+    });
+
+    test('when logging an indented warning message '
+        'with a word longer than the terminal width '
+        'then the colored message keeps its indentation on one line', () async {
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.warning('  ${'a' * 79}'),
+        ansiSupported: true,
+      );
+
+      expect(stdout.output, '$yellow  ${'a' * 79}$reset\n');
+      expect(stderr.output, '');
+    });
   });
 
   group('Given a StdOutLogger with ANSI support '
