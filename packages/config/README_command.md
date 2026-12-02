@@ -1147,6 +1147,12 @@ The main differences:
 To parse options without commands, `ConfigParser` is a
 [drop-in replacement](README.md#drop-in-replacement) for `ArgParser`.
 
+The agent skill
+[config-migrate-from-args](skills/config-migrate-from-args/SKILL.md) performs
+this migration for you. See
+[Migrating from the args package](README.md#migrating-from-the-args-package)
+for how to run it.
+
 ## Skills and further reading
 
 Agentic skills for developing with this package are included:
@@ -1154,6 +1160,10 @@ Agentic skills for developing with this package are included:
 - [config-commands](skills/config-commands/SKILL.md), with references on
   middlewares, output and errors, testing, and programs without subcommands.
 - [config-options](skills/config-options/SKILL.md)
+- [config-migrate-from-args](skills/config-migrate-from-args/SKILL.md), which
+  migrates existing code from the `args` package.
+
+See [Skills](README.md#skills) for how to install them.
 
 See also:
 
