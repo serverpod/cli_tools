@@ -1,39 +1,17 @@
-## 0.15.0-beta.5
-
- - **FEAT**(command): CommandLineRun tracks run and resolution status ([#175](https://github.com/serverpod/cli_tools/issues/175)). ([c071f9e7](https://github.com/serverpod/cli_tools/commit/c071f9e72d4bf1706df4153d80f43d6e65264141))
- - **DOCS**(config): Add agent skill for migrating from the args package ([#176](https://github.com/serverpod/cli_tools/issues/176)). ([a52ac1b7](https://github.com/serverpod/cli_tools/commit/a52ac1b7fb616c4f11289736875228caffad509f))
-
-## 0.15.0-beta.4
-
- - **FIX**(command): Make action options exclusive relative to other subcommands ([#164](https://github.com/serverpod/cli_tools/issues/164)). ([83e74739](https://github.com/serverpod/cli_tools/commit/83e7473915364395445458f283a46e63fbdce341))
- - **DOCS**(cli_tools): Document how to use BetterCommandRunner ([#161](https://github.com/serverpod/cli_tools/issues/161)). ([9ddd1bf3](https://github.com/serverpod/cli_tools/commit/9ddd1bf3707acda76d7c223e9e0561a2630bcee2))
-
-## 0.15.0-beta.3
-
- - Update a dependency to the latest release.
-
-## 0.15.0-beta.2
+## 0.15.0
 
 > Note: This release has breaking changes.
 
- - **BREAKING** **REFACTOR**(cli_tools): Removed obsolete runWithConfig abstract method, and other fixes ([#154](https://github.com/serverpod/cli_tools/issues/154)). ([9cf11811](https://github.com/serverpod/cli_tools/commit/9cf11811d7a019e286a4e701d351b56077d13d69))
+ - **DOCS**(config): Add agent skill for migrating from the args package ([#176](https://github.com/serverpod/cli_tools/issues/176)). ([a52ac1b7](https://github.com/serverpod/cli_tools/commit/a52ac1b7fb616c4f11289736875228caffad509f))
+ - **FEAT**(command): CommandLineRun tracks run and resolution status ([#175](https://github.com/serverpod/cli_tools/issues/175)). ([c071f9e7](https://github.com/serverpod/cli_tools/commit/c071f9e72d4bf1706df4153d80f43d6e65264141))
+ - **DOCS**(cli_tools): Document how to use BetterCommandRunner ([#161](https://github.com/serverpod/cli_tools/issues/161)). ([9ddd1bf3](https://github.com/serverpod/cli_tools/commit/9ddd1bf3707acda76d7c223e9e0561a2630bcee2))
+ - **REFACTOR**(cli_tools): Removed obsolete runWithConfig abstract method ([#154](https://github.com/serverpod/cli_tools/issues/154)). ([9cf11811](https://github.com/serverpod/cli_tools/commit/9cf11811d7a019e286a4e701d351b56077d13d69))
  - **FIX**(cli_tools): Stop sending 'invalid' analytics event
  - **FIX**(cli_tools): Removed obsolete completion system docs
-
-## 0.15.0-beta.1
-
-> Note: This release has breaking changes.
-
- - **BREAKING** **REFACTOR**(config,cli_tools): Improved initialization params and docs ([#151](https://github.com/serverpod/cli_tools/issues/151)). ([c96ae7ba](https://github.com/serverpod/cli_tools/commit/c96ae7ba910769f20896be879e9af4de32378a64))
- - **BREAKING** **REFACTOR**(command): Replaced usageLineLength with usageSettings ([#149](https://github.com/serverpod/cli_tools/issues/149)). ([086da6b5](https://github.com/serverpod/cli_tools/commit/086da6b5476b8016fb0667c928f99b18721c061f))
- - **BREAKING** **FEAT**(config,cli_tools): Consistent formatting of option and command names ([#152](https://github.com/serverpod/cli_tools/issues/152)). ([2771e338](https://github.com/serverpod/cli_tools/commit/2771e3384387a9ae335268c934814a2c0b03866a))
-
-## 0.15.0-beta.0
-
-> Note: This release has breaking changes.
-
+ - **REFACTOR**(command): Replaced usageLineLength with usageSettings ([#149](https://github.com/serverpod/cli_tools/issues/149)). ([086da6b5](https://github.com/serverpod/cli_tools/commit/086da6b5476b8016fb0667c928f99b18721c061f))
+ - **FEAT**(config,cli_tools): Consistent formatting of option and command names ([#152](https://github.com/serverpod/cli_tools/issues/152)). ([2771e338](https://github.com/serverpod/cli_tools/commit/2771e3384387a9ae335268c934814a2c0b03866a))
  - **FEAT**(command): Accept arguments after -- via parser settings ([#141](https://github.com/serverpod/cli_tools/issues/141)). ([d31d015a](https://github.com/serverpod/cli_tools/commit/d31d015a8b4ade6b2f949506776066f72b998fb9))
- - **BREAKING** **FEAT**(cli_tools): Upgrade BetterCommandRunner to the new Command framework ([#142](https://github.com/serverpod/cli_tools/issues/142)). ([4ea8aa00](https://github.com/serverpod/cli_tools/commit/4ea8aa00d1a04f292aa6331e4d0179e94108b6c7))
+ - **FEAT**(cli_tools): Upgrade BetterCommandRunner to the new Command framework ([#142](https://github.com/serverpod/cli_tools/issues/142)). ([4ea8aa00](https://github.com/serverpod/cli_tools/commit/4ea8aa00d1a04f292aa6331e4d0179e94108b6c7))
 
 ## 0.14.0
 
