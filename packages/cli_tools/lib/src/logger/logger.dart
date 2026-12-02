@@ -13,20 +13,29 @@ abstract class Logger {
   /// Display debug [message] to the user.
   /// Commands should use this for information that is important for
   /// debugging purposes.
-  void debug(final String message,
-      {final bool newParagraph, final LogType type});
+  void debug(
+    final String message, {
+    final bool newParagraph,
+    final LogType type,
+  });
 
   /// Display a normal [message] to the user.
   /// Command should use this as the standard communication channel for
   /// success, progress or information messages.
-  void info(final String message,
-      {final bool newParagraph, final LogType type});
+  void info(
+    final String message, {
+    final bool newParagraph,
+    final LogType type,
+  });
 
   /// Display a warning [message] to the user.
   /// Commands should use this if they have important but not critical
   /// information for the user.
-  void warning(final String message,
-      {final bool newParagraph, final LogType type});
+  void warning(
+    final String message, {
+    final bool newParagraph,
+    final LogType type,
+  });
 
   /// Display an error [message] to the user.
   /// Commands should use this if they want to inform a user that an error
@@ -48,15 +57,43 @@ abstract class Logger {
     final LogType type,
   });
 
-  /// Display a progress message on [LogLevel.info] while running [runner]
-  /// function.
+  /// Display a progress spinner and message on [LogLevel.info] while running
+  /// [runner] function.
   ///
-  /// Uses return value from [runner] to print set progress success status.
-  /// Returns return value from [runner].
+  /// Upon success, change the message to the [successMessage] if provided.
+  ///
+  /// Uses the return value from [runner] to print success or failure status.
+  /// Returns the return value from [runner].
   Future<bool> progress(
     final String message,
     final Future<bool> Function() runner, {
+    final String? successMessage,
     final bool newParagraph,
+  });
+
+  /// Display a progress spinner and a stream of messages on [LogLevel.info].
+  /// When the stream is ended, the progress spinner is completed, with a
+  /// failure status if the stream ends with an error.
+  ///
+  /// First [initialMessage] is displayed, then the message is updated with each
+  /// event. A custom [toMessage] can be provided to convert each event to an
+  /// appropriate message. If not provided, [toString] is called on the event.
+  ///
+  /// If [isSuccess] is provided, it is used to determine if the progress should
+  /// be marked as successful or failed. If not provided, the progress is marked
+  /// as successful if the stream ends without an error.
+  ///
+  /// For streams with a single event this method behaves like [progress].
+  ///
+  /// Returns the last event from the stream.
+  /// If the stream ends with an error, that error is rethrown.
+  /// If the stream is empty, [StateError] is thrown.
+  Future<T> progressStream<T>(
+    final String initialMessage,
+    final Stream<T> stream, {
+    final String Function(T)? toMessage,
+    final bool Function(T)? isSuccess,
+    final bool newParagraph = false,
   });
 
   /// Directly write a [message] to the output.

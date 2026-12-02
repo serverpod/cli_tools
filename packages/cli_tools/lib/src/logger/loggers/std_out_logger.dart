@@ -80,8 +80,9 @@ class StdOutLogger extends Logger {
     final StackTrace? stackTrace,
     final LogType type = TextLogType.normal,
   }) {
-    final msg =
-        stackTrace != null ? '$message\n${stackTrace.toString()}' : message;
+    final msg = stackTrace != null
+        ? '$message\n${stackTrace.toString()}'
+        : message;
 
     log(msg, LogLevel.error, newParagraph: newParagraph, type: type);
   }
@@ -108,26 +109,64 @@ class StdOutLogger extends Logger {
   Future<bool> progress(
     final String message,
     final Future<bool> Function() runner, {
+    final String? successMessage,
+    final bool newParagraph = false,
+  }) async {
+    return await progressStream(
+      '$message...',
+      Stream.fromFuture(runner()),
+      toMessage: (final r) => r ? successMessage ?? message : message,
+      isSuccess: (final result) => result,
+      newParagraph: newParagraph,
+    );
+  }
+
+  @override
+  Future<T> progressStream<T>(
+    final String initialMessage,
+    final Stream<T> stream, {
+    final String Function(T)? toMessage,
+    final bool Function(T)? isSuccess,
     final bool newParagraph = false,
   }) async {
     if (logLevel.index > LogLevel.info.index) {
-      return await runner();
+      return stream.last;
     }
 
     _stopAnimationInProgress();
 
-    // Write an empty line before the progress message if a new paragraph is
-    // requested.
+    // First write an empty line if a new paragraph is requested.
     if (newParagraph) {
       write('', LogLevel.info, newParagraph: false, newLine: true);
     }
 
-    final progress = Progress(message, stdout);
+    final progress = Progress(
+      initialMessage,
+      stdout,
+      options: const ProgressOptions(ellipsis: ''),
+    );
     trackedAnimationInProgress = progress;
-    final bool success = await runner();
-    trackedAnimationInProgress = null;
-    success ? progress.complete() : progress.fail();
-    return success;
+    try {
+      bool hasEvent = false;
+      T? finalEvent;
+      await for (final event in stream) {
+        hasEvent = true;
+        finalEvent = event;
+        final message = toMessage?.call(event) ?? event.toString();
+        progress.update(message);
+      }
+      if (!hasEvent || finalEvent is! T) {
+        throw StateError('No events in stream');
+      }
+      final success = isSuccess?.call(finalEvent) ?? true;
+      success ? progress.complete() : progress.fail();
+      return finalEvent;
+    } catch (error) {
+      progress.fail();
+      rethrow;
+    } finally {
+      trackedAnimationInProgress = null;
+    }
   }
 
   @override
@@ -206,10 +245,10 @@ class StdOutLogger extends Logger {
     message = switch (_replacements) {
       null => message,
       final Map<String, String> replacements => replacements.entries.fold(
-          message,
-          (final String acc, final entry) =>
-              acc.replaceAll(entry.key, entry.value),
-        ),
+        message,
+        (final String acc, final entry) =>
+            acc.replaceAll(entry.key, entry.value),
+      ),
     };
 
     _stopAnimationInProgress();

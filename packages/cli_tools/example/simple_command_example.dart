@@ -1,4 +1,7 @@
+import 'dart:io' show exit;
+
 import 'package:cli_tools/better_command_runner.dart';
+import 'package:config/command.dart' show CommandContext;
 import 'package:config/config.dart';
 
 /// Example of using [BetterCommandRunner] to create subcommands
@@ -13,7 +16,7 @@ import 'package:config/config.dart';
 /// ```sh
 /// INTERVAL=1s dart run example/simple_command_example.dart show
 /// ```
-Future<int> main(final List<String> args) async {
+Future<void> main(final List<String> args) async {
   final commandRunner = BetterCommandRunner(
     'example',
     'Example CLI command',
@@ -22,23 +25,23 @@ Future<int> main(final List<String> args) async {
 
   try {
     await commandRunner.run(args);
-  } on UsageException catch (e) {
-    print(e);
-    return 1;
+  } on UsageException {
+    exit(1);
   }
-  return 0;
 }
 
 enum ShowOption<V extends Object> implements OptionDefinition<V> {
-  interval(DurationOption(
-    argName: 'interval',
-    argAbbrev: 'i',
-    envName: 'INTERVAL',
-    helpText: 'The time interval',
-    mandatory: true,
-    min: Duration(seconds: 1),
-    max: Duration(days: 1),
-  ));
+  interval(
+    DurationOption(
+      argName: 'interval',
+      argAbbrev: 'i',
+      envName: 'INTERVAL',
+      helpText: 'The time interval',
+      mandatory: true,
+      min: Duration(seconds: 1),
+      max: Duration(days: 1),
+    ),
+  );
 
   const ShowOption(this.option);
 
@@ -56,8 +59,8 @@ class ShowCommand extends BetterCommand<ShowOption, void> {
   String get description => 'Show the configured interval';
 
   @override
-  void runWithConfig(final Configuration<ShowOption> commandConfig) {
-    final interval = commandConfig.value(ShowOption.interval);
+  void run(final CommandContext<ShowOption, void> context) {
+    final interval = context.config.value(ShowOption.interval);
     print('interval: $interval');
   }
 }

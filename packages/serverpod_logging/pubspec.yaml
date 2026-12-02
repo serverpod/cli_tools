@@ -1,0 +1,19 @@
+name: serverpod_logging
+description: Shared serverpod logging utilities.
+version: 0.2.0
+repository: https://github.com/serverpod/serverpod
+homepage: https://serverpod.dev
+issue_tracker: https://github.com/serverpod/serverpod/issues
+
+environment:
+  sdk: ^3.9.0
+
+resolution: workspace
+
+dependencies:
+  isolated_object: ^0.2.0
+  meta: ^1.15.0
+
+dev_dependencies:
+  serverpod_lints: '>=2.7.0'
+  test: ^1.25.6

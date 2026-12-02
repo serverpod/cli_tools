@@ -1,6 +1,3 @@
-// ignore required for Dart 3.3
-// ignore_for_file: unused_local_variable
-
 import 'package:cli_tools/cli_tools.dart';
 import 'package:cli_tools/src/prompts/key_codes.dart' show KeyCodes;
 import 'package:cli_tools/src/prompts/select.dart' show underline;
@@ -13,15 +10,14 @@ import '../test_utils/prompts/option_matcher.dart';
 void main() {
   final logger = StdOutLogger(LogLevel.debug);
 
-  test(
-      'Given multiselect prompt '
+  test('Given multiselect prompt '
       'when confirms selection with enter line-feed '
       'then completes', () async {
     late Future<List<Option>> result;
     final options = [
       Option('Option 1'),
       Option('Option 2'),
-      Option('Option 3')
+      Option('Option 3'),
     ];
 
     await collectOutput(keyInputs: [KeyCodes.enterLF], () {
@@ -35,15 +31,14 @@ void main() {
     await expectLater(result, completes);
   });
 
-  test(
-      'Given multiselect prompt '
+  test('Given multiselect prompt '
       'when confirms selection with enter carriage-return '
       'then completes', () async {
     late Future<List<Option>> result;
     final options = [
       Option('Option 1'),
       Option('Option 2'),
-      Option('Option 3')
+      Option('Option 3'),
     ];
 
     await collectOutput(keyInputs: [KeyCodes.enterCR], () {
@@ -57,8 +52,7 @@ void main() {
     await expectLater(result, completes);
   });
 
-  test(
-      'Given multiselect prompt '
+  test('Given multiselect prompt '
       'when providing message '
       'then should be displayed first', () async {
     final (:stdout, :stderr, :stdin) = await collectOutput(
@@ -75,8 +69,7 @@ void main() {
     expect(stdout.output, startsWith('Choose multiple options:\n'));
   });
 
-  test(
-      'Given select prompt '
+  test('Given select prompt '
       'when providing options '
       'then instruction should be given last', () async {
     final (:stdout, :stderr, :stdin) = await collectOutput(
@@ -96,15 +89,14 @@ void main() {
     );
   });
 
-  test(
-      'Given multiselect prompt '
+  test('Given multiselect prompt '
       'when toggling multiple options and pressing Enter '
       'then should return all selected options', () async {
     late Future<List<Option>> result;
     final options = [
       Option('Option 1'),
       Option('Option 2'),
-      Option('Option 3')
+      Option('Option 3'),
     ];
 
     await collectOutput(
@@ -129,15 +121,14 @@ void main() {
     );
   });
 
-  test(
-      'Given multiselect prompt '
+  test('Given multiselect prompt '
       'when no options are selected and pressing Enter '
       'then should return an empty list', () async {
     late Future<List<Option>> result;
     final options = [
       Option('Option 1'),
       Option('Option 2'),
-      Option('Option 3')
+      Option('Option 3'),
     ];
 
     await collectOutput(keyInputs: [KeyCodes.enterCR], () {
@@ -151,15 +142,14 @@ void main() {
     await expectLater(result, completion(isEmpty));
   });
 
-  test(
-      'Given multiselect prompt '
+  test('Given multiselect prompt '
       'when toggling the same option twice '
       'then should return empty list', () async {
     late Future<List<Option>> result;
     final options = [
       Option('Option 1'),
       Option('Option 2'),
-      Option('Option 3')
+      Option('Option 3'),
     ];
 
     await collectOutput(
@@ -180,14 +170,13 @@ void main() {
     await expectLater(result, completion(isEmpty));
   });
 
-  test(
-      'Given multiselect prompt '
+  test('Given multiselect prompt '
       'when pressing "q" key '
       'then should throw a cancellation exception', () async {
     final options = [
       Option('Option 1'),
       Option('Option 2'),
-      Option('Option 3')
+      Option('Option 3'),
     ];
 
     final result = collectOutput(keyInputs: [KeyCodes.q], () async {
@@ -210,8 +199,7 @@ void main() {
     );
   });
 
-  test(
-      'Given multiselect prompt '
+  test('Given multiselect prompt '
       'when providing empty options list '
       'then should throw ArgumentError', () async {
     expect(
@@ -220,8 +208,7 @@ void main() {
     );
   });
 
-  test(
-      'Given multiselect prompt '
+  test('Given multiselect prompt '
       'when toggling multiple options and pressing Enter '
       'then all selected options should have filled radio button and '
       'current option should be underlined', () async {
@@ -250,15 +237,14 @@ Press [Space] to toggle selection, [Enter] to confirm.
 ''');
   });
 
-  test(
-      'Given multiple select prompt with multiple options '
+  test('Given multiple select prompt with multiple options '
       'when moving past the last option and pressing Enter '
       'then first option is selected', () async {
     late Future<List<Option>> result;
     final options = [
       Option('Option 1'),
       Option('Option 2'),
-      Option('Option 3')
+      Option('Option 3'),
     ];
 
     await collectOutput(
@@ -284,15 +270,14 @@ Press [Space] to toggle selection, [Enter] to confirm.
     );
   });
 
-  test(
-      'Given multiple select prompt with multiple options '
+  test('Given multiple select prompt with multiple options '
       'when up past the first option and pressing Enter '
       'then last option is selected', () async {
     late Future<List<Option>> result;
     final options = [
       Option('Option 1'),
       Option('Option 2'),
-      Option('Option 3')
+      Option('Option 3'),
     ];
 
     await collectOutput(

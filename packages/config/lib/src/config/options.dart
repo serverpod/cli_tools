@@ -1,14 +1,17 @@
-import 'package:args/args.dart';
-import 'package:args/command_runner.dart';
+import 'dart:async' show FutureOr;
+
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
+import 'arg_parser_facade.dart';
+import 'completion.dart';
 import 'configuration.dart' show Configuration;
 import 'configuration_broker.dart';
 import 'exceptions.dart';
 import 'option_resolution.dart';
 import 'option_resolution_impl.dart';
 import 'source_type.dart';
+import 'usage/usage.dart' show OptionsUsageGenerator;
 
 /// Common interface to enable same treatment for [ConfigOptionBase]
 /// and option enums.
@@ -39,6 +42,7 @@ abstract interface class OptionDefinition<V> {
   ConfigOptionBase<V> get option;
 }
 
+/// {@template option_group}
 /// An option group allows grouping options together under a common name,
 /// and optionally provide option value validation on the group as a whole.
 ///
@@ -46,6 +50,9 @@ abstract interface class OptionDefinition<V> {
 /// so it is recommended to format it appropriately, e.g. `File mode`.
 ///
 /// An [OptionGroup] is uniquely identified by its [name].
+/// Group objects with the same name are the same group, so the options of
+/// a command must not use groups of that name that differ in type or settings.
+/// {@endtemplate}
 class OptionGroup {
   final String name;
 
@@ -53,7 +60,7 @@ class OptionGroup {
 
   /// Validates the configuration option definitions as a group.
   ///
-  /// This method is called by [prepareOptionsForParsing] to validate
+  /// This method is called by [validateOptions] to validate
   /// the configuration option definitions as a group.
   /// Throws an error if any definition is invalid as part of this group.
   ///
@@ -108,7 +115,8 @@ abstract class ValueParser<V> {
 /// 1. Named command line argument
 /// 2. Positional command line argument
 /// 3. Environment variable
-/// 4. By lookup key in configuration sources (such as files)
+/// 4. By lookup key in configuration sources (such as files).
+///    If multiple keys are specified, they are tried in order.
 /// 5. A custom callback function
 /// 6. Default value
 ///
@@ -125,7 +133,7 @@ abstract class ValueParser<V> {
 /// A [customValidator] may be provided for an individual option.
 /// If a value was provided the customValidator is invoked,
 /// and shall throw a [FormatException] if its format is invalid,
-/// or a [UsageException] if the it is invalid for other reasons.
+/// or a [InvalidValueException] if the it is invalid for other reasons.
 ///
 /// ### Positional arguments
 ///
@@ -185,17 +193,42 @@ abstract class ConfigOptionBase<V> implements OptionDefinition<V> {
   final String? argAbbrev;
   final int? argPos;
   final String? envName;
+
+  /// A single configuration source lookup key.
+  ///
+  /// For multiple sources, use [configKeys] instead, or specify both:
+  /// [configKey] is tried first, then each key in [configKeys].
   final String? configKey;
+
+  /// Configuration source lookup keys, in order of precedence.
+  ///
+  /// Keys are tried in order until a value is found.
+  /// If [configKey] is also set, it is tried first.
+  final List<String>? configKeys;
+
   final V? Function(Configuration cfg)? fromCustom;
   final V Function()? fromDefault;
   final V? defaultsTo;
 
+  /// Usage text for the default, shown instead of the formatted actual default value.
+  /// Set this when the actual default value is not what users should read.
+  /// For example, a computed directory can be shown as `<package-root>/lib/` rather
+  /// than its absolute path.
+  final String? defaultValueHelp;
+
   final String? helpText;
   final String? valueHelp;
   final Map<String, String>? allowedHelp;
+
+  /// {@macro option_group}
   final OptionGroup? group;
 
   final List<V>? allowedValues;
+
+  /// A [customValidator] may be provided for an individual option.
+  /// If a value was provided the customValidator is invoked,
+  /// and shall throw a [FormatException] if its format is invalid,
+  /// or a [InvalidValueException] if the it is invalid for other reasons.
   final void Function(V value)? customValidator;
   final bool mandatory;
   final bool hide;
@@ -208,9 +241,11 @@ abstract class ConfigOptionBase<V> implements OptionDefinition<V> {
     this.argPos,
     this.envName,
     this.configKey,
+    this.configKeys,
     this.fromCustom,
     this.fromDefault,
     this.defaultsTo,
+    this.defaultValueHelp,
     this.helpText,
     this.valueHelp,
     this.allowedHelp,
@@ -221,44 +256,36 @@ abstract class ConfigOptionBase<V> implements OptionDefinition<V> {
     this.hide = false,
   });
 
+  /// Configuration lookup keys in order of precedence.
+  ///
+  /// Includes [configKey] if set, followed by [configKeys] if set.
+  List<String> get allConfigKeys {
+    final key = configKey;
+    final keys = configKeys;
+    return [?key, ...?keys];
+  }
+
   V? defaultValue() {
     final df = fromDefault;
     return (df != null ? df() : defaultsTo);
   }
 
+  /// The default value as shown in usage.
+  /// [defaultValueHelp] when set, otherwise the formatted [defaultValue].
+  /// Returns null when the option has no default.
   String? defaultValueString() {
     final defValue = defaultValue();
     if (defValue == null) return null;
-    return valueParser.format(defValue);
+    return defaultValueHelp ?? valueParser.format(defValue);
   }
 
   String? valueHelpString() {
     return valueHelp;
   }
 
-  /// Adds this configuration option to the provided argument parser.
-  void _addToArgParser(final ArgParser argParser) {
-    final argName = this.argName;
-    if (argName == null) {
-      throw StateError("Can't add option without arg name to arg parser.");
-    }
-    argParser.addOption(
-      argName,
-      abbr: argAbbrev,
-      help: helpText,
-      valueHelp: valueHelpString(),
-      allowed: allowedValues?.map(valueParser.format),
-      allowedHelp: allowedHelp,
-      defaultsTo: defaultValueString(),
-      mandatory: mandatory,
-      hide: hide,
-      aliases: argAliases ?? const [],
-    );
-  }
-
   /// Validates the configuration option definition.
   ///
-  /// This method is called by [prepareOptionsForParsing] to validate
+  /// This method is called by [validateOptions] to validate
   /// the configuration option definition.
   /// Throws an error if the definition is invalid.
   ///
@@ -266,52 +293,180 @@ abstract class ConfigOptionBase<V> implements OptionDefinition<V> {
   /// If they do, they must also call the super implementation.
   @mustCallSuper
   void validateDefinition() {
-    if (argName == null && argAbbrev != null) {
-      throw OptionDefinitionError(this,
-          "An argument option can't have an abbreviation but not a full name");
+    final fullName = argName;
+    if (fullName == null) {
+      if (argAbbrev != null) {
+        throw OptionDefinitionError(
+          this,
+          "An argument option can't have an abbreviation but not a full name",
+        );
+      }
+      if (argAliases?.isNotEmpty == true) {
+        throw OptionDefinitionError(
+          this,
+          "An argument option can't have aliases but not a full name",
+        );
+      }
+    } else {
+      if (fullName.contains('=') == true || argAbbrev?.contains('=') == true) {
+        throw OptionDefinitionError(
+          this,
+          "An argument option name / abbreviation can't contain '='",
+        );
+      }
+      if (fullName.startsWith('-') == true ||
+          argAbbrev?.startsWith('-') == true) {
+        throw OptionDefinitionError(
+          this,
+          "An argument option name / abbreviation can't start with '-'",
+        );
+      }
+    }
+    if (argAliases?.any((final alias) => alias.contains('=')) == true) {
+      throw OptionDefinitionError(
+        this,
+        "An argument option alias can't contain '='",
+      );
+    }
+    if (argAliases?.any((final alias) => alias.startsWith('-')) == true) {
+      throw OptionDefinitionError(
+        this,
+        "An argument option alias can't start with '-'",
+      );
     }
 
     if ((fromDefault != null || defaultsTo != null) && mandatory) {
       throw OptionDefinitionError(
-          this, "Mandatory options can't have default values");
+        this,
+        "Mandatory options can't have default values",
+      );
+    }
+    if (defaultValueHelp != null && fromDefault == null && defaultsTo == null) {
+      throw OptionDefinitionError(
+        this,
+        'defaultValueHelp requires defaultsTo or fromDefault',
+      );
     }
   }
 
   /// Validates the parsed value,
   /// throwing a [FormatException] if the value is invalid,
-  /// or a [UsageException] if the value is invalid for other reasons.
+  /// or a [InvalidValueException] if the value is invalid for other reasons.
   ///
   /// Subclasses may override this method to perform specific validations.
   /// If they do, they must also call the super implementation.
   @mustCallSuper
   void validateValue(final V value) {
     if (allowedValues?.contains(value) == false) {
-      throw UsageException(
-          '`$value` is not an allowed value for ${qualifiedString()}', '');
+      throw InvalidValueException(
+        '`$value` is not an allowed value for ${qualifiedString()}',
+      );
     }
 
     customValidator?.call(value);
   }
 
+  /// The value stored after [validateValue] has accepted [value].
+  ///
+  /// The default returns [value]. A date-only option maps the value onto
+  /// local midnight on the same calendar date.
+  @internal
+  V valueToStore(final V value) => value;
+
   /// Returns self.
   @override
   ConfigOptionBase<V> get option => this;
 
+  /////////////////////
+  // Command line completion
+
+  /// Returns the command line completion alternatives for a value of this
+  /// option.
+  ///
+  /// Invoked by the command runner when the shell requests completion of a
+  /// value for this option. [context] describes the command line typed so far,
+  /// including the partial [CompletionContext.wordToComplete].
+  ///
+  /// The default implementation offers [allowedValues] when set, with
+  /// descriptions from [allowedHelp]; otherwise the keys of [allowedHelp]
+  /// when set; otherwise it requests native file completion from the shell.
+  ///
+  /// Subclasses override this for type-specific behavior, for example
+  /// [EnumOption] offers the enum names and [DirOption] offers directories.
+  /// A custom option type can override this to offer any alternatives,
+  /// for example names fetched from a server. The implementation may be
+  /// asynchronous, but must be fast and should not throw. If it throws,
+  /// nothing is offered.
+  ///
+  /// The candidates need not be filtered by [CompletionContext.wordToComplete]
+  /// since the shells do that; filtering is still recommended for large sets.
+  ///
+  /// When the command runner invokes this, [context] is a
+  /// `CommandCompletionContext`. `commandContextOf` returns the leaf
+  /// `CommandContext` of the commands typed so far, with resolved option
+  /// values and whatever middleware stored on its provider.
+  FutureOr<CompletionResult> complete(final CompletionContext context) {
+    final candidates = allowedValueCandidates();
+    if (candidates != null) return CompletionResult.values(candidates);
+    return const CompletionResult.files();
+  }
+
+  /// Returns completion candidates for [allowedValues] with descriptions
+  /// from [allowedHelp], or for the keys of [allowedHelp] alone,
+  /// or null if neither is set.
+  @protected
+  List<CompletionCandidate>? allowedValueCandidates() {
+    final allowed = allowedValues;
+    if (allowed != null) return candidatesForValues(allowed);
+
+    final help = allowedHelp;
+    if (help != null) {
+      return [
+        for (final entry in help.entries)
+          CompletionCandidate(entry.key, description: entry.value),
+      ];
+    }
+    return null;
+  }
+
+  /// Returns completion candidates for [values], formatted with
+  /// [valueParser] and described by [allowedHelp] when available.
+  @protected
+  List<CompletionCandidate> candidatesForValues(final Iterable<V> values) {
+    final help = allowedHelp;
+    return [
+      for (final value in values)
+        if (valueParser.format(value) case final formatted)
+          CompletionCandidate(formatted, description: help?[formatted]),
+    ];
+  }
+
   @override
-  String toString() => argName ?? envName ?? '<unnamed option>';
+  String toString() => _argString ?? envName ?? _unnamedOptionString;
+
+  String? get _argString => argName != null
+      ? '--$argName'
+      : argPos != null
+      ? '{$argPos}'
+      : null;
 
   String qualifiedString() {
     if (argName != null) {
-      return V is bool ? 'flag `$argName`' : 'option `$argName`';
+      final kind = this is ConfigOptionBase<bool> ? 'flag' : 'option';
+      return '$kind "--$argName"';
+    }
+    if (argPos != null) {
+      return 'positional argument {$argPos}';
     }
     if (envName != null) {
       return 'environment variable `$envName`';
     }
-    if (argPos != null) {
-      return 'positional argument $argPos';
-    }
-    if (configKey != null) {
-      return 'configuration key `$configKey`';
+    final keys = allConfigKeys;
+    if (keys.isNotEmpty) {
+      if (keys.length == 1) {
+        return 'configuration key `${keys.single}`';
+      }
+      return 'configuration keys ${keys.map((final k) => '`$k`').join(', ')}';
     }
     return _unnamedOptionString;
   }
@@ -329,7 +484,7 @@ abstract class ConfigOptionBase<V> implements OptionDefinition<V> {
   @internal
   OptionResolutionImpl<V> resolveValue(
     final Configuration cfg, {
-    final ArgResults? args,
+    final ParsedArgs? args,
     final Iterator<String>? posArgs,
     final Map<String, String>? env,
     final ConfigurationBroker? configBroker,
@@ -353,29 +508,35 @@ abstract class ConfigOptionBase<V> implements OptionDefinition<V> {
       return res;
     }
 
-    final stringValue = res.stringValue;
-    if (stringValue != null) {
-      // value provided by string-based config source, parse to the designated type
-      try {
-        res = res.copyWithValue(
-          option.option.valueParser.parse(stringValue),
-        );
-      } on FormatException catch (e) {
-        return res.copyWithError(
-          _makeFormatErrorMessage(e),
-        );
+    try {
+      // String sources are parsed here, outside [_doResolve], so a
+      // [FormatException] is reported as an invalid value. Repeated occurrences
+      // stay separate: each is parsed on its own and the results are expanded.
+      if (res.multiStringValues case final List<String> stringValues) {
+        res = res.copyWithValue(_parseMultiStringValues(stringValues));
+      } else if (res.stringValue case final String stringValue) {
+        res = res.copyWithValue(option.option.valueParser.parse(stringValue));
       }
+    } on FormatException catch (e) {
+      return res.copyWithError(
+        _makeFormatErrorMessage(e),
+      );
     }
 
     final error = validateOptionValue(res.value);
     if (error != null) return res.copyWithError(error);
 
+    final accepted = res.value;
+    if (accepted != null) {
+      final stored = valueToStore(accepted);
+      if (stored != accepted) return res.copyWithValue(stored);
+    }
     return res;
   }
 
   OptionResolutionImpl<V> _doResolve(
     final Configuration cfg, {
-    final ArgResults? args,
+    final ParsedArgs? args,
     final Iterator<String>? posArgs,
     final Map<String, String>? env,
     final ConfigurationBroker? configBroker,
@@ -403,13 +564,20 @@ abstract class ConfigOptionBase<V> implements OptionDefinition<V> {
     return const OptionResolutionImpl.noValue();
   }
 
-  OptionResolutionImpl<V>? _resolveNamedArg(final ArgResults? args) {
-    final argOptName = argName;
-    if (argOptName == null || args == null || !args.wasParsed(argOptName)) {
+  /// Parses each raw occurrence into [V].
+  /// Only [MultiOption] supplies [OptionResolutionImpl.multiStringValues].
+  V _parseMultiStringValues(final List<String> values) {
+    throw StateError(
+      '${qualifiedString()} cannot be parsed from ${values.length} strings',
+    );
+  }
+
+  OptionResolutionImpl<V>? _resolveNamedArg(final ParsedArgs? args) {
+    if (argName == null || args == null || !args.wasParsed(this)) {
       return null;
     }
     return OptionResolutionImpl(
-      stringValue: args.option(argOptName),
+      stringValue: args.option(this),
       source: ValueSourceType.arg,
     );
   }
@@ -435,13 +603,30 @@ abstract class ConfigOptionBase<V> implements OptionDefinition<V> {
     );
   }
 
+  /// A configuration value that is already a [V], or null when it is not.
+  ///
+  /// String values are parsed separately. Subclasses may accept other native
+  /// values that mean the same thing, such as an integer for a double option.
+  /// A null return is reported as a type error.
+  @protected
+  V? valueFromConfig(final Object value) {
+    if (value is V) return value as V;
+    return null;
+  }
+
   OptionResolutionImpl<V>? _resolveConfigValue(
     final Configuration cfg,
     final ConfigurationBroker? configBroker,
   ) {
-    final key = configKey;
-    if (configBroker == null || key == null) return null;
-    final value = configBroker.valueOrNull(key, cfg);
+    if (configBroker == null) return null;
+    final keys = allConfigKeys;
+    if (keys.isEmpty) return null;
+
+    Object? value;
+    for (final key in keys) {
+      value = configBroker.valueOrNull(key, cfg);
+      if (value != null) break;
+    }
     if (value == null) return null;
     if (value is String) {
       return OptionResolutionImpl(
@@ -449,9 +634,10 @@ abstract class ConfigOptionBase<V> implements OptionDefinition<V> {
         source: ValueSourceType.config,
       );
     }
-    if (value is V) {
+    final native = valueFromConfig(value);
+    if (native != null) {
       return OptionResolutionImpl(
-        value: value as V,
+        value: native,
         source: ValueSourceType.config,
       );
     }
@@ -493,20 +679,25 @@ abstract class ConfigOptionBase<V> implements OptionDefinition<V> {
         validateValue(value);
       } on FormatException catch (e) {
         return _makeFormatErrorMessage(e);
-      } on UsageException catch (e) {
+      } on InvalidValueException catch (e) {
         return _makeErrorMessage(e.message);
       }
     }
     return null;
   }
 
+  /// Makes the error message for a value that failed to parse or validate.
+  ///
+  /// Uses the message of [e], and its position in the value when it has one.
+  /// [FormatException.toString] is not used: for an exception with a source,
+  /// such as one from [int.parse], it adds lines with the source text and a
+  /// caret below the message. An error message is a single entry in a list
+  /// of usage errors, so those lines do not belong in it.
   String _makeFormatErrorMessage(final FormatException e) {
-    const prefix = 'FormatException: ';
-    var message = e.toString();
-    if (message.startsWith(prefix)) {
-      message = message.substring(prefix.length);
-    }
-    return _makeErrorMessage(message);
+    final message = e.message.isEmpty ? 'Invalid format' : e.message;
+    final offset = e.offset;
+    final position = offset == null ? '' : ' (at character ${offset + 1})';
+    return _makeErrorMessage('$message$position');
   }
 
   String _makeErrorMessage(final String message) {
@@ -536,9 +727,11 @@ class FlagOption extends ConfigOptionBase<bool> {
     super.argAbbrev,
     super.envName,
     super.configKey,
+    super.configKeys,
     super.fromCustom,
     super.fromDefault,
     super.defaultsTo,
+    super.defaultValueHelp,
     super.helpText,
     super.valueHelp,
     super.group,
@@ -548,37 +741,35 @@ class FlagOption extends ConfigOptionBase<bool> {
     this.negatable = true,
     this.hideNegatedUsage = false,
   }) : super(
-          valueParser: const BoolParser(),
-        );
+         valueParser: const BoolParser(),
+       );
 
   @override
-  void _addToArgParser(final ArgParser argParser) {
-    final argName = this.argName;
-    if (argName == null) {
-      throw StateError("Can't add flag without arg name to arg parser.");
+  void validateDefinition() {
+    super.validateDefinition();
+    if (negatable && argName?.startsWith('no-') == true) {
+      throw OptionDefinitionError(
+        this,
+        "A flag whose name starts with 'no-' can't be negatable",
+      );
     }
-    argParser.addFlag(
-      argName,
-      abbr: argAbbrev,
-      help: helpText,
-      defaultsTo: defaultValue(),
-      negatable: negatable,
-      hideNegatedUsage: hideNegatedUsage,
-      hide: hide,
-      aliases: argAliases ?? const [],
-    );
   }
 
   @override
-  OptionResolutionImpl<bool>? _resolveNamedArg(final ArgResults? args) {
-    final argOptName = argName;
-    if (argOptName == null || args == null || !args.wasParsed(argOptName)) {
+  OptionResolutionImpl<bool>? _resolveNamedArg(final ParsedArgs? args) {
+    if (argName == null || args == null || !args.wasParsed(this)) {
       return null;
     }
     return OptionResolutionImpl(
-      value: args.flag(argOptName),
+      value: args.flag(this),
       source: ValueSourceType.arg,
     );
+  }
+
+  /// A flag takes no value on the command line, so there is nothing to offer.
+  @override
+  FutureOr<CompletionResult> complete(final CompletionContext context) {
+    return const CompletionResult.none();
   }
 }
 
@@ -628,9 +819,11 @@ class MultiOption<T> extends ConfigOptionBase<List<T>> {
     super.argAbbrev,
     super.envName,
     super.configKey,
+    super.configKeys,
     super.fromCustom,
     super.fromDefault,
     super.defaultsTo,
+    super.defaultValueHelp,
     super.helpText,
     super.valueHelp,
     super.allowedHelp,
@@ -639,10 +832,10 @@ class MultiOption<T> extends ConfigOptionBase<List<T>> {
     super.customValidator,
     super.mandatory,
     super.hide,
-  })  : allowedElementValues = allowedValues,
-        super(
-          valueParser: multiParser,
-        );
+  }) : allowedElementValues = allowedValues,
+       super(
+         valueParser: multiParser,
+       );
 
   /// [MultiOption] does not properly support [allowedValues],
   /// use [allowedElementValues] instead.
@@ -651,41 +844,35 @@ class MultiOption<T> extends ConfigOptionBase<List<T>> {
     return super.allowedValues;
   }
 
+  /// The default value as shown in usage.
+  ///
+  /// An empty list is not shown. It is what the user gets from a list option
+  /// that is not given, so there is nothing to tell, and formatted it would
+  /// be the empty string: `(defaults to "")`.
+  /// Set [defaultValueHelp] to show a text for an empty default.
   @override
-  void _addToArgParser(final ArgParser argParser) {
-    final argName = this.argName;
-    if (argName == null) {
-      throw StateError("Can't add option without arg name to arg parser.");
-    }
+  String? defaultValueString() {
+    final defValue = defaultValue();
+    if (defValue == null) return null;
+    if (defaultValueHelp case final String help) return help;
+    if (defValue.isEmpty) return null;
+    return valueParser.format(defValue);
+  }
 
-    argParser.addMultiOption(
-      argName,
-      abbr: argAbbrev,
-      help: helpText,
-      valueHelp: valueHelpString(),
-      allowed: allowedElementValues?.map(multiParser.elementParser.format),
-      allowedHelp: allowedHelp,
-      defaultsTo: defaultValue()?.map(multiParser.elementParser.format),
-      hide: hide,
-      splitCommas: multiParser.separator == ',',
-      aliases: argAliases ?? const [],
+  @override
+  OptionResolutionImpl<List<T>>? _resolveNamedArg(final ParsedArgs? args) {
+    if (argName == null || args == null || !args.wasParsed(this)) {
+      return null;
+    }
+    return OptionResolutionImpl(
+      multiStringValues: args.multiOption(this),
+      source: ValueSourceType.arg,
     );
   }
 
   @override
-  OptionResolutionImpl<List<T>>? _resolveNamedArg(final ArgResults? args) {
-    final argOptName = argName;
-    if (argOptName == null || args == null || !args.wasParsed(argOptName)) {
-      return null;
-    }
-    final multiParser = valueParser as MultiParser<T>;
-    return OptionResolutionImpl(
-      value: args
-          .multiOption(argOptName)
-          .map(multiParser.elementParser.parse)
-          .toList(),
-      source: ValueSourceType.arg,
-    );
+  List<T> _parseMultiStringValues(final List<String> values) {
+    return values.expand(multiParser.parse).toList();
   }
 
   @override
@@ -697,11 +884,32 @@ class MultiOption<T> extends ConfigOptionBase<List<T>> {
     if (allowed != null) {
       for (final v in value) {
         if (allowed.contains(v) == false) {
-          throw UsageException(
-              '`$v` is not an allowed value for ${qualifiedString()}', '');
+          throw InvalidValueException(
+            '`$v` is not an allowed value for ${qualifiedString()}',
+          );
         }
       }
     }
+  }
+
+  /// Offers the [allowedElementValues] when set, with descriptions from
+  /// [allowedHelp]; otherwise the keys of [allowedHelp] when set;
+  /// otherwise native file completion.
+  ///
+  /// The command runner completes the element after the last separator,
+  /// when the [MultiParser.separator] is a string.
+  @override
+  FutureOr<CompletionResult> complete(final CompletionContext context) {
+    final allowed = allowedElementValues;
+    if (allowed != null) {
+      final help = allowedHelp;
+      return CompletionResult.values([
+        for (final value in allowed)
+          if (multiParser.elementParser.format(value) case final formatted)
+            CompletionCandidate(formatted, description: help?[formatted]),
+      ]);
+    }
+    return super.complete(context);
   }
 }
 
@@ -719,21 +927,20 @@ extension QualifiedString on OptionDefinition {
   }
 }
 
-/// Validates and prepares a set of options for the provided argument parser.
-void prepareOptionsForParsing(
-  final Iterable<OptionDefinition> options,
-  final ArgParser argParser,
-) {
-  final argNameOpts = validateOptions(options);
-  addOptionsToParser(argNameOpts, argParser, addGroupSeparators: true);
-}
-
-Iterable<OptionDefinition> validateOptions(
+/// Validates a set of options.
+///
+/// Throws an [OptionDefinitionError] if the options are invalid.
+///
+/// Returns an iterable of the options that are specifyable with an argument
+/// name on the command line.
+List<OptionDefinition> validateOptions(
   final Iterable<OptionDefinition> options,
 ) {
   final argNameOpts = <String, OptionDefinition>{};
   final argPosOpts = <int, OptionDefinition>{};
   final envNameOpts = <String, OptionDefinition>{};
+  final claimedNames = <String, OptionDefinition>{};
+  final claimedAbbrevs = <String, OptionDefinition>{};
 
   final optionGroups = <OptionGroup, List<OptionDefinition>>{};
 
@@ -742,10 +949,7 @@ Iterable<OptionDefinition> validateOptions(
 
     final argName = opt.option.argName;
     if (argName != null) {
-      if (argNameOpts.containsKey(opt.option.argName)) {
-        throw OptionDefinitionError(
-            opt, 'Duplicate argument name: ${opt.option.argName} for $opt');
-      }
+      _claimOptionArgs(opt, claimedNames, claimedAbbrevs);
       argNameOpts[argName] = opt;
     }
 
@@ -753,7 +957,9 @@ Iterable<OptionDefinition> validateOptions(
     if (argPos != null) {
       if (argPosOpts.containsKey(opt.option.argPos)) {
         throw OptionDefinitionError(
-            opt, 'Duplicate argument position: ${opt.option.argPos} for $opt');
+          opt,
+          'Duplicate argument position: ${opt.option.argPos} for ${opt.option}',
+        );
       }
       argPosOpts[argPos] = opt;
     }
@@ -761,8 +967,10 @@ Iterable<OptionDefinition> validateOptions(
     final envName = opt.option.envName;
     if (envName != null) {
       if (envNameOpts.containsKey(opt.option.envName)) {
-        throw OptionDefinitionError(opt,
-            'Duplicate environment variable name: ${opt.option.envName} for $opt');
+        throw OptionDefinitionError(
+          opt,
+          'Duplicate environment variable name: ${opt.option.envName} for ${opt.option}',
+        );
       }
       envNameOpts[envName] = opt;
     }
@@ -778,12 +986,23 @@ Iterable<OptionDefinition> validateOptions(
   }
 
   optionGroups.forEach((final group, final options) {
+    for (final opt in options) {
+      final sameName = opt.option.group;
+      if (sameName.runtimeType != group.runtimeType) {
+        throw OptionDefinitionError(
+          opt,
+          'Option group `${group.name}` is defined as both '
+          '${group.runtimeType} and ${sameName.runtimeType}',
+        );
+      }
+    }
     group.validateDefinitions(options);
   });
 
   if (argPosOpts.isNotEmpty) {
     final orderedPosOpts = argPosOpts.values.sorted(
-        (final a, final b) => a.option.argPos!.compareTo(b.option.argPos!));
+      (final a, final b) => a.option.argPos!.compareTo(b.option.argPos!),
+    );
 
     if (orderedPosOpts.first.option.argPos != 0) {
       throw OptionDefinitionError(
@@ -800,83 +1019,92 @@ Iterable<OptionDefinition> validateOptions(
     }
   }
 
-  return argNameOpts.values;
+  return argNameOpts.values.toList();
 }
 
-/// Adds [argNameOpts] to [argParser].
-///
-/// When [addGroupSeparators] is `true`,
-/// - options are grouped by [OptionGroup] and a
-/// - separator with the group name is inserted
-/// - before each group that has at least one visible option.
-/// - Note:
-///     - groupless options are added first in their original order
-///     - relative order of all options within a group is preserved
-///     - relative order of all groups is preserved
-///
-/// By default,
-/// [addGroupSeparators] is `false` to ensure backwards compatibility.
-void addOptionsToParser(
-  final Iterable<OptionDefinition> argNameOpts,
-  final ArgParser argParser, {
-  final bool addGroupSeparators = false,
-}) {
-  // plain option-addition without any group separator logic
-  if (!addGroupSeparators) {
-    for (final o in argNameOpts) {
-      o.option._addToArgParser(argParser);
-    }
-    return;
+void _claimOptionArgs(
+  final OptionDefinition opt,
+  final Map<String, OptionDefinition> names,
+  final Map<String, OptionDefinition> abbrevs,
+) {
+  final argName = opt.option.argName;
+  if (argName == null) return;
+
+  _claimArg(
+    names,
+    argName,
+    opt,
+    'Duplicate argument name: "$argName" of ${opt.option}',
+  );
+  if (opt.option case final FlagOption flag when flag.negatable) {
+    final negation = 'no-$argName';
+    _claimArg(
+      names,
+      negation,
+      opt,
+      'Duplicate argument name: "$negation" of ${opt.option}',
+    );
   }
 
-  // the following containers are ordered by default i.e.
-  // preserves insertion-order:
-  // - Map  : https://stackoverflow.com/q/79786585/10251345
-  // - List : https://api.dart.dev/dart-core/List-class.html
-  final optionGroups = <OptionGroup, List<OptionDefinition>>{};
-  final grouplessOptions = <OptionDefinition>[];
-
-  // gather all necessary option-group information
-  for (final opt in argNameOpts) {
-    final group = opt.option.group;
-    if (group != null) {
-      optionGroups.update(
-        group,
-        (final options) => options..add(opt),
-        ifAbsent: () => [opt],
+  if (opt.option.argAliases case final List<String> aliases) {
+    for (final alias in aliases) {
+      _claimArg(
+        names,
+        alias,
+        opt,
+        'Duplicate argument name: alias "$alias" of ${opt.option}',
       );
-    } else {
-      grouplessOptions.add(opt);
     }
   }
 
-  // add all groupless-options first (in order)
-  for (final o in grouplessOptions) {
-    o.option._addToArgParser(argParser);
+  if (opt.option.argAbbrev case final String abbrev) {
+    _claimArg(
+      abbrevs,
+      abbrev,
+      opt,
+      'Duplicate argument abbreviation: "$abbrev" of ${opt.option}',
+    );
   }
+}
 
-  // add all explicit groups (in order)
-  optionGroups.forEach((final group, final groupedOptions) {
-    // add the group-name-separator only if it has at least one visible option
-    if (groupedOptions.any((final o) => !o.option.hide)) {
-      argParser.addSeparator(group.name);
-    }
-    // add all options within this group (in order)
-    for (final o in groupedOptions) {
-      o.option._addToArgParser(argParser);
-    }
-  });
+void _claimArg(
+  final Map<String, OptionDefinition> claimed,
+  final String key,
+  final OptionDefinition opt,
+  final String message,
+) {
+  if (claimed.containsKey(key)) {
+    throw OptionDefinitionError(opt, message);
+  }
+  claimed[key] = opt;
 }
 
 extension PrepareOptions on Iterable<OptionDefinition> {
-  /// Validates and prepares these options for the provided argument parser.
-  void prepareForParsing(final ArgParser argParser) =>
-      prepareOptionsForParsing(this, argParser);
-
   /// Returns the usage help text for these options.
   String get usage {
-    final parser = ArgParser();
-    prepareForParsing(parser);
-    return parser.usage;
+    final optionsUsageGenerator = OptionsUsageGenerator(this);
+    return optionsUsageGenerator.generate();
+  }
+
+  /// Returns the option definition for the given enum name,
+  /// or any provided argument name, position,
+  /// environment variable name, or configuration key.
+  /// The first one that matches is returned, or null if none match.
+  ///
+  /// The recommended practice is to define options as enums and identify them by the enum name.
+  OptionDefinition? findOption({
+    final String? enumName,
+    final String? argName,
+    final int? argPos,
+    final String? envName,
+    final String? configKey,
+  }) {
+    return firstWhereOrNull((final o) {
+      return (enumName != null && o is Enum && (o as Enum).name == enumName) ||
+          (argName != null && o.option.argName == argName) ||
+          (argPos != null && o.option.argPos == argPos) ||
+          (envName != null && o.option.envName == envName) ||
+          (configKey != null && o.option.allConfigKeys.contains(configKey));
+    });
   }
 }

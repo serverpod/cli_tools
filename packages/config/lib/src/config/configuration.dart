@@ -1,7 +1,8 @@
-import 'package:args/args.dart';
-import 'package:args/command_runner.dart';
+import 'package:args/args.dart' show ArgResults;
 import 'package:collection/collection.dart';
 
+import 'arg_parser_facade.dart'
+    show ParsedArgs, legacyParsedArgsFromArgResults, newParsedArgs;
 import 'configuration_broker.dart';
 import 'exceptions.dart';
 import 'option_resolution_impl.dart';
@@ -46,6 +47,13 @@ class Configuration<O extends OptionDefinition> {
   final Map<O, OptionResolutionImpl> _config;
   final List<String> _errors;
 
+  /// The remaining positional arguments that were not parsed as options.
+  /// If non-empty and [ignoreUnexpectedPositionalArgs] is false,
+  /// such arguments will also be registered as errors.
+  ///
+  /// Empty when argument parsing fails before any arguments can be classified.
+  late final List<String> remainingPosArgs;
+
   /// Creates a configuration with the provided option values.
   ///
   /// This does not throw upon value parsing or validation errors,
@@ -53,54 +61,72 @@ class Configuration<O extends OptionDefinition> {
   Configuration.fromValues({
     required final Map<O, Object?> values,
   }) : this.resolveNoExcept(
-          options: values.keys,
-          presetValues: values,
-        );
+         options: values.keys,
+         presetValues: values,
+       );
 
   /// Creates a configuration by copying the contents from another.
   ///
   /// This is a 1:1 copy including the errors.
   Configuration.from({
     required final Configuration<O> configuration,
-  })  : _options = List.from(configuration._options),
-        _config = Map.from(configuration._config),
-        _errors = List.from(configuration._errors);
+  }) : _options = List.from(configuration._options),
+       _config = Map.from(configuration._config),
+       _errors = List.from(configuration._errors),
+       remainingPosArgs = List.from(configuration.remainingPosArgs);
 
   /// {@template Configuration.resolveNoExcept}
   /// Creates a configuration with option values resolved from the provided context.
   ///
-  /// [argResults] is used if provided. Otherwise [args] is used if provided.
+  /// [argResults] is used if provided, however it is deprecated and will be
+  /// removed in a future version, use [parsedArgs] or [args] instead.
+  /// If both [args] and [parsedArgs] are provided, [args] has precedence.
+  /// If neither [argResults], [parsedArgs], nor [args] are provided, the
+  /// configuration will be resolved without command line arguments.
   ///
   /// If [presetValues] is provided, the values present will override the other sources,
   /// including if they are null.
+  ///
+  /// If [ignoreUnexpectedPositionalArgs] is true, unexpected positional
+  /// arguments will be ignored, and available as [remainingPosArgs].
+  /// If false they will be reported as errors.
+  ///
+  /// When [validateDefinitions] is false, option definitions are not checked
+  /// and an invalid definition does not throw.
   /// {@endtemplate}
   ///
   /// This does not throw upon value parsing or validation errors,
   /// instead the caller is responsible for checking if [errors] is non-empty.
   Configuration.resolveNoExcept({
     required final Iterable<O> options,
-    ArgResults? argResults,
+    @Deprecated('Use parsedArgs or args instead') final ArgResults? argResults,
+    ParsedArgs? parsedArgs,
     final Iterable<String>? args,
     final Map<String, String>? env,
     final ConfigurationBroker? configBroker,
     final Map<O, Object?>? presetValues,
     final bool ignoreUnexpectedPositionalArgs = false,
-  })  : _options = List<O>.from(options),
-        _config = <O, OptionResolutionImpl>{},
-        _errors = <String>[] {
-    if (argResults == null && args != null) {
-      argResults = _prepareArgResults(args);
-      if (argResults == null) {
-        return;
-      }
+    final bool validateDefinitions = true,
+  }) : _options = List<O>.from(options),
+       _config = <O, OptionResolutionImpl>{},
+       _errors = <String>[] {
+    if (argResults != null) {
+      parsedArgs = legacyParsedArgsFromArgResults(argResults);
+    } else if (args != null) {
+      parsedArgs = newParsedArgs(
+        options,
+        args,
+        validateDefinitions: validateDefinitions,
+      );
     }
 
     _resolveWithArgResults(
-      args: argResults,
+      parsedArgs: parsedArgs,
       env: env,
       configBroker: configBroker,
       presetValues: presetValues,
       ignoreUnexpectedPositionalArgs: ignoreUnexpectedPositionalArgs,
+      validateDefinitions: validateDefinitions,
     );
   }
 
@@ -111,48 +137,37 @@ class Configuration<O extends OptionDefinition> {
   /// A caller can use [resolveNoExcept] instead to handle the errors themselves.
   Configuration.resolve({
     required final Iterable<O> options,
-    ArgResults? argResults,
+    @Deprecated('Use parsedArgs or args instead') final ArgResults? argResults,
+    ParsedArgs? parsedArgs,
     final Iterable<String>? args,
     final Map<String, String>? env,
     final ConfigurationBroker? configBroker,
     final Map<O, Object?>? presetValues,
     final bool ignoreUnexpectedPositionalArgs = false,
-  })  : _options = List<O>.from(options),
-        _config = <O, OptionResolutionImpl>{},
-        _errors = <String>[] {
-    if (argResults == null && args != null) {
-      argResults = _prepareArgResults(args);
-      if (argResults == null) {
-        throwExceptionOnErrors();
-        return;
-      }
+    final bool validateDefinitions = true,
+  }) : _options = List<O>.from(options),
+       _config = <O, OptionResolutionImpl>{},
+       _errors = <String>[] {
+    if (argResults != null) {
+      parsedArgs = legacyParsedArgsFromArgResults(argResults);
+    } else if (args != null) {
+      parsedArgs = newParsedArgs(
+        options,
+        args,
+        validateDefinitions: validateDefinitions,
+      );
     }
 
     _resolveWithArgResults(
-      args: argResults,
+      parsedArgs: parsedArgs,
       env: env,
       configBroker: configBroker,
       presetValues: presetValues,
       ignoreUnexpectedPositionalArgs: ignoreUnexpectedPositionalArgs,
+      validateDefinitions: validateDefinitions,
     );
 
     throwExceptionOnErrors();
-  }
-
-  ArgResults? _prepareArgResults(final Iterable<String> args) {
-    final parser = ArgParser();
-    _options.prepareForParsing(parser);
-
-    try {
-      return parser.parse(args);
-    } on FormatException catch (e) {
-      _errors.add(e.message);
-      for (final o in _options) {
-        _config[o] =
-            const OptionResolutionImpl.error('Previous ArgParser error');
-      }
-      return null;
-    }
   }
 
   /// Throws a [UsageException] with error and correct usage information
@@ -161,7 +176,7 @@ class Configuration<O extends OptionDefinition> {
   void throwExceptionOnErrors() {
     if (_errors.isNotEmpty) {
       final buffer = StringBuffer();
-      final errors = _errors.map(formatConfigError);
+      final errors = formattedErrors;
       buffer.writeAll(errors, '\n');
       throw UsageException(buffer.toString(), usage);
     }
@@ -175,6 +190,9 @@ class Configuration<O extends OptionDefinition> {
 
   /// Gets the errors that occurred during configuration resolution.
   Iterable<String> get errors => _errors;
+
+  /// Gets the errors that occurred during configuration resolution with regularized formatting.
+  Iterable<String> get formattedErrors => _errors.map(formatConfigError);
 
   /// Returns the option definition for the given enum name,
   /// or any provided argument name, position,
@@ -194,7 +212,7 @@ class Configuration<O extends OptionDefinition> {
           (argName != null && o.option.argName == argName) ||
           (argPos != null && o.option.argPos == argPos) ||
           (envName != null && o.option.envName == envName) ||
-          (configKey != null && o.option.configKey == configKey);
+          (configKey != null && o.option.allConfigKeys.contains(configKey));
     });
   }
 
@@ -233,10 +251,10 @@ class Configuration<O extends OptionDefinition> {
   /// Returns the value of a configuration option
   /// that is guaranteed to be non-null.
   ///
-  /// Throws [UsageException] if the option is mandatory and no value is provided.
-  ///
   /// If called for an option that is neither mandatory nor has defaults,
   /// [StateError] is thrown. See also [optionalValue].
+  ///
+  /// Throws [InvalidParseStateError] if the option has no value due to previous errors.
   ///
   /// Throws [ArgumentError] if the option is unknown.
   V value<V>(final OptionDefinition<V> option) {
@@ -244,14 +262,16 @@ class Configuration<O extends OptionDefinition> {
         option.option.fromDefault != null ||
         option.option.defaultsTo != null)) {
       throw StateError(
-          "Can't invoke non-nullable value() for ${option.qualifiedString()} "
-          'which is neither mandatory nor has a default value.');
+        "Can't invoke non-nullable value() for ${option.qualifiedString()} "
+        'which is neither mandatory nor has a default value.',
+      );
     }
     final val = optionalValue(option);
     if (val != null) return val;
 
     throw InvalidParseStateError(
-        'No value available for ${option.qualifiedString()} due to previous errors');
+      'No value available for ${option.qualifiedString()} due to previous errors',
+    );
   }
 
   /// Returns the value of an optional configuration option.
@@ -265,45 +285,81 @@ class Configuration<O extends OptionDefinition> {
   }
 
   /// Returns the source type of the given option's value.
+  ///
+  /// Throws [ArgumentError] if the option is unknown.
   ValueSourceType valueSourceType(final O option) {
     final resolution = _getOptionResolution(option);
 
     return resolution.source;
   }
 
-  OptionResolutionImpl _getOptionResolution<V>(
+  /// Returns the error message for the given option's value, if any.
+  ///
+  /// If non-null, accessing the option's value will throw an [InvalidParseStateError].
+  ///
+  /// Throws [ArgumentError] if the option is unknown.
+  String? error(final O option) {
+    final resolution = _lookupOptionResolution(option);
+
+    return resolution.error;
+  }
+
+  OptionResolutionImpl _lookupOptionResolution<V>(
     final OptionDefinition<V> option,
   ) {
     if (!_options.contains(option)) {
       throw ArgumentError(
-          '${option.qualifiedString()} is not part of this configuration');
+        '${option.qualifiedString()} is not part of this configuration',
+      );
     }
 
     final resolution = _config[option];
 
     if (resolution == null) {
-      throw OptionDefinitionError(option,
-          'Out-of-order dependency on not-yet-resolved ${option.qualifiedString()}');
+      throw OptionDefinitionError(
+        option,
+        'Out-of-order dependency on not-yet-resolved ${option.qualifiedString()}',
+      );
     }
+
+    return resolution;
+  }
+
+  OptionResolutionImpl _getOptionResolution<V>(
+    final OptionDefinition<V> option,
+  ) {
+    final resolution = _lookupOptionResolution(option);
 
     if (resolution.error != null) {
       throw InvalidParseStateError(
-          'No value available for ${option.qualifiedString()} due to previous errors');
+        'No value available for ${option.qualifiedString()} due to previous errors',
+      );
     }
 
     return resolution;
   }
 
   void _resolveWithArgResults({
-    final ArgResults? args,
+    final ParsedArgs? parsedArgs,
     final Map<String, String>? env,
     final ConfigurationBroker? configBroker,
     final Map<O, Object?>? presetValues,
     final bool ignoreUnexpectedPositionalArgs = false,
+    final bool validateDefinitions = true,
   }) {
-    final posArgs = (args?.rest ?? []).iterator;
-    final orderedOpts = _options.sorted((final a, final b) =>
-        (a.option.argPos ?? -1).compareTo(b.option.argPos ?? -1));
+    if (validateDefinitions) {
+      validateOptions(_options);
+    }
+
+    _errors.addAll(parsedArgs?.parseErrors ?? []);
+
+    final posArgs = (parsedArgs?.rest ?? []).iterator;
+    final orderedOpts = _options.toList();
+    mergeSort(
+      orderedOpts,
+      compare: (final a, final b) =>
+          (a.option.argPos ?? -1).compareTo(b.option.argPos ?? -1),
+    );
 
     final optionGroups = <OptionGroup, Map<O, OptionResolutionImpl>>{};
 
@@ -315,7 +371,7 @@ class Configuration<O extends OptionDefinition> {
         } else {
           resolution = opt.option.resolveValue(
             this,
-            args: args,
+            args: parsedArgs,
             posArgs: posArgs,
             env: env,
             configBroker: configBroker,
@@ -347,10 +403,11 @@ class Configuration<O extends OptionDefinition> {
 
     _validateGroups(optionGroups);
 
-    final remainingPosArgs = posArgs.restAsList();
+    remainingPosArgs = posArgs.restAsList();
     if (remainingPosArgs.isNotEmpty && !ignoreUnexpectedPositionalArgs) {
       _errors.add(
-          "Unexpected positional argument(s): '${remainingPosArgs.join("', '")}'");
+        "Unexpected positional argument(s): '${remainingPosArgs.join("', '")}'",
+      );
     }
   }
 
@@ -364,7 +421,11 @@ class Configuration<O extends OptionDefinition> {
 
     final error = option.option.validateOptionValue(value);
     if (error != null) return resolution.copyWithError(error);
-    return resolution;
+    if (value == null) return resolution;
+
+    final stored = option.option.valueToStore(value);
+    if (stored == value) return resolution;
+    return resolution.copyWithValue(stored);
   }
 
   void _validateGroups(
@@ -389,11 +450,4 @@ extension _RestAsList<T> on Iterator<T> {
     }
     return list;
   }
-}
-
-/// Specialized [StateError] that indicates that the configuration
-/// has not been successfully parsed and this prevents accessing
-/// some or all of the configuration values.
-class InvalidParseStateError extends StateError {
-  InvalidParseStateError(super.message);
 }

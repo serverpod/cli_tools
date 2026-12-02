@@ -55,9 +55,25 @@ class VoidLogger extends Logger {
   Future<bool> progress(
     final String message,
     final Future<bool> Function() runner, {
+    final String? successMessage,
     final bool newParagraph = true,
   }) async {
     return await runner();
+  }
+
+  @override
+  Future<T> progressStream<T>(
+    final String initialMessage,
+    final Stream<T> stream, {
+    final String Function(T)? toMessage,
+    final bool Function(T)? isSuccess,
+    final bool newParagraph = false,
+  }) async {
+    try {
+      return await stream.last;
+    } on StateError catch (_) {
+      throw StateError('No events in stream');
+    }
   }
 
   @override

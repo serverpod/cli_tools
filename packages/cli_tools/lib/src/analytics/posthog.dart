@@ -8,7 +8,7 @@ import 'analytics.dart';
 import 'helpers.dart';
 
 /// Analytics service for PostHog.
-class PostHogAnalytics implements Analytics {
+class PostHogAnalytics extends Analytics {
   static const _defaultHost = 'https://eu.i.posthog.com';
   static const _defaultTimeout = Duration(seconds: 2);
   static const _defaultLibName = 'cli_tools';
@@ -28,21 +28,18 @@ class PostHogAnalytics implements Analytics {
     final String? host,
     final Duration timeout = _defaultTimeout,
     final String libName = _defaultLibName,
-  })  : _uniqueUserId = uniqueUserId,
-        _projectApiKey = projectApiKey,
-        _version = version,
-        _endpoint = Uri.parse('${host ?? _defaultHost}/capture/'),
-        _timeout = timeout,
-        _libName = libName;
+  }) : _uniqueUserId = uniqueUserId,
+       _projectApiKey = projectApiKey,
+       _version = version,
+       _endpoint = Uri.parse('${host ?? _defaultHost}/capture/'),
+       _timeout = timeout,
+       _libName = libName;
 
   @override
-  void cleanUp() {}
-
-  @override
-  void track({
+  Future<void> sendEvent({
     required final String event,
     final Map<String, dynamic> properties = const {},
-  }) {
+  }) async {
     final eventData = {
       'api_key': _projectApiKey,
       'event': event,
@@ -57,20 +54,12 @@ class PostHogAnalytics implements Analytics {
       },
     };
 
-    _quietPost(eventData);
-  }
-
-  Future<void> _quietPost(final Map<String, dynamic> eventData) async {
-    try {
-      await http
-          .post(
-            _endpoint,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode(eventData),
-          )
-          .timeout(_timeout);
-    } catch (e) {
-      return;
-    }
+    await http
+        .post(
+          _endpoint,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(eventData),
+        )
+        .timeout(_timeout);
   }
 }

@@ -1,15 +1,16 @@
-import 'package:args/command_runner.dart';
 import 'package:cli_tools/better_command_runner.dart';
+import 'package:config/command.dart' show CommandContext;
+import 'package:config/config.dart';
 import 'package:test/test.dart';
 
-class MockCommand extends Command {
+class MockCommand extends BetterCommand<OptionDefinition, void> {
   static String commandName = 'mock-command';
 
   @override
   String get description => 'Mock command used for testing';
 
   @override
-  void run() {}
+  void run(final CommandContext<OptionDefinition, void> context) {}
 
   @override
   String get name => commandName;
@@ -28,13 +29,14 @@ void main() {
       'test',
       'this is a test cli',
       messageOutput: const MessageOutput(),
-      setLogLevel: ({
-        required final CommandRunnerLogLevel parsedLogLevel,
-        final String? commandName,
-      }) {
-        logLevel = parsedLogLevel;
-        parsedCommandName = commandName;
-      },
+      setLogLevel:
+          ({
+            required final CommandRunnerLogLevel parsedLogLevel,
+            final String? commandName,
+          }) {
+            logLevel = parsedLogLevel;
+            parsedCommandName = commandName;
+          },
     );
 
     group('when no flags are provided', () {
@@ -95,13 +97,14 @@ void main() {
     final runner = BetterCommandRunner(
       'test',
       'this is a test cli',
-      setLogLevel: ({
-        required final CommandRunnerLogLevel parsedLogLevel,
-        final String? commandName,
-      }) {
-        logLevel = parsedLogLevel;
-        parsedCommandName = commandName;
-      },
+      setLogLevel:
+          ({
+            required final CommandRunnerLogLevel parsedLogLevel,
+            final String? commandName,
+          }) {
+            logLevel = parsedLogLevel;
+            parsedCommandName = commandName;
+          },
     )..addCommand(MockCommand());
 
     test(

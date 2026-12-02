@@ -2,13 +2,90 @@
 
 # Config
 
-The config package is a significant extension to the args package and enables
+The config package is a modern replacement of the args package and enables
 typed options, environment variables and configuration files as input, and
 better error reporting.
 
-## Overview
+**As of 1.0.0, config comes with the new Config command framework!**
 
-The config library is a significant extension to the Dart args package.
+## New command framework!
+
+It has a lot of API similarity with the legacy `args` package's CommandRunner and
+Command, but it has been redesigned and rewritten from scratch to make these
+features possible:
+- Built-in, strongly typed, customizable and universal completion
+- Improved usage content and customizable usage formatting
+- Composition of common logic with commands via middlewares
+- Consistent and well-described error and exception behaviors
+
+### New completion engine
+
+The primary new feature is a highly capable and built-in completion engine.
+
+- Supports `bash`, `zsh`, `fish`, `powershell`, and `carapace` out of the box
+- Completion is built-in, so it does not need reinstallation whenever the executable is upgraded, it always has the latest command and option layout
+- Completion is type sensitive, so an option that takes an enum or other list of values will only complete to the valid values
+- Custom completion is easy to add. It can for example connect to an external API to fetch completion alternatives
+
+For end users, installing completions is now as easy as running:
+
+```sh
+my-command completion install
+```
+
+And best of all, no extra effort is needed for the command developer to enable
+or maintain completions, and for end users the completions are always up-to-date
+when they install new versions of the command.
+
+### New usage generator
+
+It has a revamped usage generator with a proper invocation synopsis, for example:
+
+```sh
+$ scloud deploy -h
+Deploy a Serverpod project to the cloud.
+
+Usage: scloud deploy <project> [--concurrency=<integer>] [--wet-run] [--show-files] [--redeploy] [--output=<output>] [--[no-]await] [--dart-version=<dart-version>]
+…
+```
+
+### Well defined and modular behavior
+
+The new CommandRunner and Command classes are designed with consistency,
+composabilty, extensibility, and ease of use in mind. 
+
+[README_command.md](README_command.md)
+
+## Skills
+
+Agentic skills for developing with this package are included:
+- [config-options](skills/config-options/SKILL.md), for defining and reading
+  options.
+- [config-commands](skills/config-commands/SKILL.md), for building
+  command-line applications with the command framework.
+- [config-migrate-from-args](skills/config-migrate-from-args/SKILL.md), which
+  migrates existing code from the `args` package, see
+  [Migrating from the args package](#migrating-from-the-args-package).
+
+To install them, add `config` to the dependencies of your package:
+```yaml
+  config: ^1.0.0
+```
+
+Then install the skills of this package, from your repo root:
+```sh
+# One-time: activate the CLI (make sure ~/.pub-cache/bin is on your PATH)
+dart pub global activate skills
+
+skills get --package config
+```
+
+Possibly create a new agent chat so that new skills get included.
+
+## Configuration overview
+
+The config Configuration library is a modern replacement of ArgParser and
+ArgResults of the args package.
 
 The main features are:
 
@@ -34,6 +111,8 @@ The main features are:
 - Named option groups are supported.
   - A group can specify mutually exclusive options.
   - A group can be mandatory in that at least one of its options is set.
+  - A group is identified by its name. Groups of the same name must have the
+    same type and settings, otherwise the option definitions are invalid.
 
 - Tracability - the information on an option's value source is retained.
 
@@ -54,9 +133,8 @@ It maintains almost complete compatibility with the original package while
 enabling direct use of the new features.
 
 It achieves complete compatibility with the original package with the exception
-of addCommand(), which you can replace with
-[`BetterCommandRunner`](https://github.com/serverpod/cli_tools/blob/main/packages/cli_tools/lib/src/better_command_runner/better_command_runner.dart)
-from the [`cli_tools package`](https://pub.dev/packages/cli_tools).
+of addCommand(). For commands, use `CommandRunner` and `Command` of the
+[command framework](README_command.md) instead.
 
 - **Compatibility**: The `ConfigParser` implements the same interface as
   `ArgParser`, and returns a `ConfigResults` object that implements `ArgResults`.
@@ -71,12 +149,46 @@ from the [`cli_tools package`](https://pub.dev/packages/cli_tools).
 
 - **Key Differences**:
   - The `addCommand()` method is not supported
-  (see [`BetterCommandRunner`](https://github.com/serverpod/cli_tools/blob/main/packages/cli_tools/lib/src/better_command_runner/better_command_runner.dart) instead)
+  (see the [command framework](README_command.md) instead)
   - All validation is performed up-front with consistent error messages
   - The parser supports additional configuration sources (environment variables, config files)
 
 - **Migration Path**: You can start using `ConfigParser` as a direct replacement
 for `ArgParser` and gradually adopt its additional features as needed.
+To move all the way to typed options and leave `args` behind, see the next
+section.
+
+## Migrating from the args package
+
+There is an agent skill that migrates your code from the `args` package for
+you, so that it no longer imports `args`:
+
+- `ArgParser` and `ArgResults` become typed option definitions and a
+  `Configuration`.
+- `CommandRunner` and `Command` become the
+  [command framework](README_command.md) of this package.
+
+Add `config: ^1.0.0` to the dependencies of your package and install the
+skills, as [Skills](#skills) describes. Then prompt your agent to perform the
+migration by pointing it at your package:
+```
+/config-migrate-from-args packages/my_tool
+```
+
+An agent that loads skills on its own also picks this one up when you ask it
+to migrate a package from `args`.
+
+The skill takes inventory of the code, and then asks you up front for the
+choices that are yours, each with a recommendation for your code base:
+
+- For a program without subcommands: a plain `Configuration`, or a
+  `CommandRunner` without subcommands. A small script needs no more than the
+  first. The larger the program is, the more the runner gives.
+- For commands: `CommandImpl`, the standard form, or `BridgeCommand`, which
+  keeps the getters of the `args` `Command` class and suits a large code base.
+
+It compares the behavior of your program before and after, and reports every
+difference.
 
 ## Usage
 
@@ -125,19 +237,36 @@ enum LogOption<V> implements OptionDefinition<V> {
 }
 ```
 
-The enum form enables constant initialization, typed `Configuration<LogType>`,
+The enum form enables constant initialization, typed `Configuration<LogOption>`,
 and easy reference.
 
+The option values are resolved from the command line arguments and the
+environment variables, and read with their types:
+
 ```dart
-  Future<void> runWithConfig(
-    final Configuration<LogOption> commandConfig,
-  ) async {
-    final limit = commandConfig.value(LogOption.limit);
-    final inUtc = commandConfig.value(LogOption.utc);
-    final recentOpt = commandConfig.optionalValue(LogOption.recent);
-    final beforeOpt = commandConfig.optionalValue(LogOption.before);
-    ...
+import 'dart:io';
+
+import 'package:config/config.dart';
+
+void main(final List<String> args) {
+  final Configuration<LogOption> config;
+  try {
+    config = Configuration.resolve(
+      options: LogOption.values,
+      args: args,
+      env: Platform.environment,
+    );
+  } on UsageException catch (e) {
+    print(e);
+    exit(1);
   }
+
+  final limit = config.value(LogOption.limit);
+  final inUtc = config.value(LogOption.utc);
+  final recentOpt = config.optionalValue(LogOption.recent);
+  final beforeOpt = config.optionalValue(LogOption.before);
+  ...
+}
 ```
 
 It is also possible to create them as a List:
@@ -146,27 +275,27 @@ It is also possible to create them as a List:
 abstract final class _ProjectOptions {
   static const name = StringOption(
     argName: 'name',
-    mandatory: true
+    mandatory: true,
   );
   static const enable = FlagOption(
     argName: 'enable',
     defaultsTo: false,
   );
 
-  static createOptions = <OptionDefinition>[
+  static const options = <OptionDefinition>[
     name,
     enable,
   ];
 }
 ...
 
-  Future<void> runWithConfig(
-    final Configuration commandConfig,
-  ) async {
-    final name = commandConfig.value(_ProjectOptions.name);
-    final enable = commandConfig.value(_ProjectOptions.enable);
-    ...
-  }
+  final config = Configuration.resolve(
+    options: _ProjectOptions.options,
+    args: args,
+  );
+  final name = config.value(_ProjectOptions.name);
+  final enable = config.value(_ProjectOptions.enable);
+  ...
 ```
 
 > Note that options that are mandatory or have a default value have a guaranteed value.
@@ -174,7 +303,7 @@ They return a non-nullable type, while "optional" options return a nullable type
 
 ### Main classes
 
-An instance of the [OptionDefinition](lib/src/config/configuration.dart) class
+An instance of the [OptionDefinition](lib/src/config/options.dart) class
 defines an option.
 This is an abstract class and implemented by option Enum types
 as well as the base option class `ConfigOptionBase`. 
@@ -200,7 +329,8 @@ The configuration library resolves each option value in a specific order, with e
 
 3. **Configuration files**
    - Values from configuration files (e.g. YAML/JSON)
-   - Lookup key is specified using `configKey`
+   - Lookup key is specified using `configKey` or `configKeys`
+     (multiple keys are tried in order of precedence)
 
 4. **Custom value providers**
    - Values from custom callbacks
@@ -236,15 +366,16 @@ The library provides a rich set of typed options out of the box. All option type
 
 | Value Type | Option Class | Additional Settings | Description |
 |------|-------|---------------------|-------------|
-| String | `StringOption` | None | String values |
+| String | `StringOption` | `requireNonEmpty` | Whether a non-empty string is required |
 | Boolean | `FlagOption` | `negatable` | Whether the flag can be negated |
 | Integer | `IntOption` | `min`<br>`max` | Minimum allowed value<br>Maximum allowed value |
+| Double | `DoubleOption` | `min`<br>`max` | Minimum allowed value<br>Maximum allowed value |
 | DateTime | `DateTimeOption` | `min`<br>`max` | Minimum allowed date/time<br>Maximum allowed date/time |
 | Duration | `DurationOption` | `min`<br>`max` | Minimum allowed duration<br>Maximum allowed duration |
-| Any Enum | `EnumOption<E>` | None | Typed enum values |
+| Any Enum | `EnumOption<E>` | `enumParser` | Required, the parser for the enum: `EnumParser(E.values)` |
 | File | `FileOption` | `mode` | Whether the file must exist, must not exist, or may exist |
 | Directory | `DirOption` | `mode` | Whether the directory must exist, must not exist, or may exist |
-| String List | `MultiStringOption` | `splitCommas` | Whether to split input on commas |
+| String List | `MultiStringOption` | `MultiStringOption.noSplit` | Constructor that keeps each input string as one element, instead of splitting it on commas |
 | Any List | `MultiOption<T>` | `multiParser` | Parser for the element type |
 
 It is easy to add custom option types, and to reuse the parsing code from existing option types. Just copy code from existing options and modify as needed.
@@ -291,16 +422,36 @@ sequenceDiagram
 
 ## Integration with commands
 
-In Dart, commands are often implemented using `Command` and `CommandRunner`
-from the `args` package.
+The config package has its own command framework, in the library
+`package:config/command.dart`. Its `CommandRunner` and `Command` classes build
+a command line application from a tree of commands, where each command has its
+own options. A command reads the resolved `Configuration` of its options from
+the context it is run with:
 
-To use the config library with these, they need to be subclassed
-to modify the use of `ArgParser` and introduce `Configuration`. This has
-already been done for you, with the `BetterCommand` and `BetterCommandRunner`
-classes in the `better_command_runner` library in the
-[`cli_tools package`](https://pub.dev/packages/cli_tools).
+```dart
+class LogCommand extends CommandImpl<LogOption, void> {
+  LogCommand()
+    : super(
+        name: 'log',
+        description: 'Show the logs.',
+        options: LogOption.values,
+      );
 
-See the full example [cli_tools/example/simple_command_example.dart](https://github.com/serverpod/cli_tools/blob/main/packages/cli_tools/example/simple_command_example.dart).
+  @override
+  void run(final CommandContext<LogOption, void> context) {
+    final limit = context.config.value(LogOption.limit);
+    final recentOpt = context.config.optionalValue(LogOption.recent);
+    ...
+  }
+}
+```
+
+See [README_command.md](README_command.md), and the full example
+[example/command_example.dart](example/command_example.dart).
+
+The `BetterCommandRunner` and `BetterCommand` classes of the
+[`cli_tools package`](https://pub.dev/packages/cli_tools) extend this framework
+with standard global options, log level handling, and analytics.
 
 ## Using configuration files
 
@@ -311,7 +462,7 @@ a `ConfigurationBroker` needs to be provided when resolving the
 ```dart
   Configuration.resolve(
     options: options,
-    argResults: argResults,
+    args: args,
     env: envVariables,
     configBroker: FileConfigBroker(),
   );
@@ -349,6 +500,21 @@ YAML file and the JSON pointer syntax is used.
   ));
 ```
 
+An option can look up values from multiple configuration sources by specifying
+`configKeys` in order of precedence.
+The first key that yields a value is used:
+
+```dart
+  dir(DirOption(
+    argName: 'dir',
+    configKeys: ['local:/dir', 'settings:/my_dir'],
+    helpText: 'the local directory',
+  )),
+```
+
+`configKey` can still be used for a single source. If both are specified,
+`configKey` is tried first, then each key in `configKeys`.
+
 See the full example in [example/config_file_example.dart](example/config_file_example.dart).
 
 ### Multiple configuration sources
@@ -356,7 +522,7 @@ See the full example in [example/config_file_example.dart](example/config_file_e
 By using the `MultiDomainConfigBroker`, configuration sources
 from multiple providers can be used, called configuration *domains*.
 
-They are distinguished by the format used in the configKey,
+They are distinguished by the format used in the config key,
 which needs to specify a so-called *qualified key* -
 qualifying the key with the domain it is found in.
 
