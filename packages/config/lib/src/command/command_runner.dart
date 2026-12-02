@@ -195,6 +195,10 @@ class CommandRunner<O extends OptionDefinition, T>
   /// [globalOptions] is the list of global options. Global options are
   /// "persistent" which means they are valid anywhere on the command line.
   ///
+  /// [options] is the list of regular options of this root command. They are
+  /// valid before any subcommand, and may be positional if there are no
+  /// subcommands.
+  ///
   /// [subcommands] is a list of subcommands that will be added to the runner.
   /// Can also be added later using [addSubcommand].
   ///
@@ -220,6 +224,7 @@ class CommandRunner<O extends OptionDefinition, T>
     final String? invocation,
     final String? rootFooter,
     final List<O>? globalOptions,
+    super.options,
     super.subcommands,
     super.middlewares,
     super.canRunAsLeafCommand,

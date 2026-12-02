@@ -37,10 +37,9 @@ class CatRunner extends CommandRunner<CatOption, int> {
       super(
         'cat',
         'Prints a file.',
+        options: CatOption.values,
         usageOutput: UsageOutputHandler(sinks: OutputSinks(out: out, err: err)),
-      ) {
-    CatOption.values.forEach(addOption);
-  }
+      );
 
   final StringSink _out;
 
@@ -65,7 +64,7 @@ Future<void> main(List<String> args) async {
 }
 ```
 
-- **Options.** The constructor adds the options with `addOption`. Options added this way may be positional, which `globalOptions:` does not allow.
+- **Options.** The constructor passes the options as `options:`. These may be positional, which `globalOptions:` does not allow.
 - **Work.** `runAsLeaf` is the `run` of the runner. The inherited one prints the usage.
 - **Completion.** A runner without subcommands has the built-in option `--completion <shell>`, which prints the completion script. The `completion` command exists only on a runner with subcommands.
 

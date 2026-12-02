@@ -227,7 +227,7 @@ Usage: mytool greet <name> [--times=<integer>]
 ```
 
 See [example/command_example.dart](example/command_example.dart) for a larger
-example with middlewares and an action option.
+example with a branch command, middlewares, and objects on the provider.
 
 ## Main concepts
 
@@ -311,9 +311,7 @@ subclass of the runner holds the options and the work:
 
 ```dart
 class CatRunner extends CommandRunner<CatOption, int> {
-  CatRunner() : super('cat', 'Prints a file.') {
-    CatOption.values.forEach(addOption);
-  }
+  CatRunner() : super('cat', 'Prints a file.', options: CatOption.values);
 
   @override
   Future<int> runAsLeaf(final CommandContext<CatOption, int> context) async {
@@ -324,7 +322,7 @@ class CatRunner extends CommandRunner<CatOption, int> {
 }
 ```
 
-Options that are added with `addOption` may be positional, which global
+Options that are passed as `options:` may be positional, which global
 options cannot be. The program still gets `--help`, usage errors, middlewares,
 and shell completion.
 
@@ -1175,8 +1173,11 @@ See [Skills](README.md#skills) for how to install them.
 
 See also:
 
+- [example/main.dart](example/main.dart), a small program without
+  subcommands.
 - [example/command_example.dart](example/command_example.dart), a complete
-  program with global options, an action option, and middlewares.
+  program with global and persistent options, a branch command, and
+  middlewares.
 - The doc comments of `CommandRunner`, `Command`, and `CommandContext` in
   [lib/src/command](lib/src/command), which are the authority on the details.
 - The [`cli_tools` package](https://pub.dev/packages/cli_tools), whose
