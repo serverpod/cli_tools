@@ -40,7 +40,7 @@ After the migration:
 |---|---|---|---|
 | A project command on a valid command line | Yes | Yes, for each command on the line | The last command only |
 | `--help`, `-h`, anywhere on the line | Yes | No | No |
-| `help <command>` | Yes. `context.leaf().command` is a built-in help command, not `<command>`. | No | No |
+| `help <command>` | Yes. `context.leaf().command` is a built-in help command, not `<command>`. | Those of the commands before `help` on the line, as in `<branch> help <command>` | No |
 | No arguments | Yes. `context.leaf().command` is the runner. | | No. The root usage is printed. |
 | A global action option | Yes | No | No |
 | An action option of a command | Yes | From the root through the command that defines it | No |

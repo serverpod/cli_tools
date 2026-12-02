@@ -92,15 +92,13 @@ A response that is only the directive `:0`, as in the second test, lets the shel
 
 ## Middlewares
 
-Cover each guard of a middleware with the command lines that it separates:
+Test the work of a middleware with a command of the application. Then add one test for the guard that it has, with a command line that the guard stops. A middleware without a guard gets no guard test.
 
-| Command line | Checks that the middleware |
-|---|---|
-| A command of the application | Does its work |
-| `['greet', '--help']` and `['help', 'greet']` | Leaves help alone, also without the mandatory options |
-| An action option, such as `['--version']` | Leaves the action option alone |
-| `['__complete', 'greet', '--times', '']` | Writes nothing to stdout in completion mode |
-| `['completion', '--shell', 'bash']` | Writes nothing of its own to stdout. The sink holds the script alone. |
-| A command line with a usage error | Does not run |
+| Guard | Command line that it stops | Checks that the middleware |
+|---|---|---|
+| `executedCommand` | `['greet', '--help']` | Leaves help alone |
+| `hasUsageErrors` | A help line without the mandatory option that the middleware reads: `['--help']` for a middleware of the runner, `['db', 'help', 'migrate']` for one of `db` | Does not read the option. The usage is printed. |
+| `runMode` is completion | `['__complete', 'greet', '--times', '']` | Writes nothing to stdout. The buffer holds the response alone. |
+| `CompletionCommand` | `['completion', '--shell', 'bash']` | Writes nothing of its own to stdout. The sink holds the script alone. |
 
 A middleware class is also tested on its own: on a small runner with one command that records what it sees.

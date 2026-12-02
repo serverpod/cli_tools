@@ -141,9 +141,6 @@ middlewares: [
     return 1;
   }),
   Middlewares.onBeforeRun((context) {
-    if (context.runMode == CommandRunMode.completion) return;
-    final run = context.provider.fetch<CommandLineRun>();
-    if (run.actionOption is VersionOption) return;
     final verbose = context.config.value(GlobalOption.verbose);
     context.provider.store(Logger(verbose: verbose));
   }),
@@ -156,8 +153,9 @@ middlewares: [
 
 A middleware of the runner runs for the same command lines as the code in `runCommand` did, with four exceptions. [behavior-changes.md](behavior-changes.md#which-command-lines-reach-which-code) has the table.
 
-- **Action options.** The code after the early return of an option test did not run for that option. A middleware runs for every action option. Skip it for the action option that replaced the test, as above: `run.actionOption is VersionOption`. Do not test `run.actionOption != null`: that is also true for `--help`, and the old code ran for `--help`.
-- **Completion requests.** A middleware also runs when the shell completes an option value. Return at once when `context.runMode == CommandRunMode.completion`, as above. Stdout carries the completion response then.
+- **Guards.** A guard is one early return at the top of a middleware. Keep it as simple as the middleware allows: most middlewares take no guard or one line. The logger middleware above stores an object from an option that has a default, which is harmless for every command line, so it has none.
+- **Action options.** The code after the early return of an option test did not run for that option. A middleware runs for every action option. A middleware that writes output, prompts, or checks something returns for the action option that replaced the test: `if (context.provider.fetch<CommandLineRun>().actionOption is VersionOption) return;`. Test for that option, because `actionOption != null` is also true for `--help`, and the old code ran for `--help`.
+- **Completion requests.** A middleware also runs when the shell completes an option value. One that writes output or does slow work returns at once: `if (context.runMode == CommandRunMode.completion) return;`. Stdout carries the completion response then.
 - **Usage errors.** A middleware does not run when the command line has a usage error. `runCommand` ran before an unknown command and a missing subcommand were reported. This is a forced change.
 - **Missing mandatory values.** `--help` and action options run on a command line that lacks a mandatory option. A middleware that reads a mandatory option skips the read when `run.hasUsageErrors` is true: `config-commands`, `references/middlewares.md`, "Reach and guards". A read of an option that has a default, or that is read with `optionalValue`, needs no such guard.
 

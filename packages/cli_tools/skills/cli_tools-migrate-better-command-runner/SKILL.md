@@ -128,7 +128,7 @@ Work through group B of the inventory. See [patterns.md](patterns.md#middlewares
 
 1. Turn each part of the base command's wrapper into its own middleware on the runner. Keep the order that the wrapper had. Setup and teardown of one object stay in one `withHooks`. See [patterns.md](patterns.md#one-responsibility).
 2. Give each runner override and constructor callback the replacement in the table in [patterns.md](patterns.md#runner-overrides-and-callbacks).
-3. Guard each middleware so that it acts for the same invocations as the code it replaces. See [patterns.md](patterns.md#reach-and-guards). A middleware that reads a configuration skips the read when `CommandLineRun.hasUsageErrors` is true. When the stored object must still be there on a partial line — for option completers, or for a command or action option that accepts a partial line and needs it — use the finer guard there instead: `isInvalid` of the run, and `error` of each option that it reads.
+3. Give each middleware the guard that the table in [patterns.md](patterns.md#reach-and-guards) names for it, so that it acts for the same invocations as the code it replaces. Most middlewares take no guard or one line.
 
 Done when all of these are true:
 
@@ -136,7 +136,7 @@ Done when all of these are true:
 - The base command class has no code that runs before, after, or around the work of a subclass. Each leaf command overrides `run(context)` directly, with no hook method of the project in between.
 - The runner constructor gets none of `onBeforeRunCommand`, `messageOutput`, `wrapTextColumn`, `enableCompletionCommand`, `embeddedCompletions`, `env`.
 - `dart analyze` reports no deprecation warning from `cli_tools` or `config`.
-- Each group B row names its middleware or its other replacement, and a test covers each guard.
+- Each group B row names its middleware or its other replacement, and a test covers each guard that a middleware has.
 
 ### 7. Convert option-style commands to action options
 

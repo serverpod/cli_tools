@@ -80,55 +80,22 @@ The `onReturn`, `onError`, and `onFinally` hooks run in the reverse order.
 | A completion request for a command name or an option name | No | No | No |
 | A usage error: an unknown command or option, a missing or invalid value, a missing subcommand | No | No | No |
 
-Choose the guard by what the middleware does:
+A guard is one early return at the top of a hook. Keep it as simple as the middleware allows: most middlewares take no guard or one line. Take the first row that fits:
 
 | The middleware | Guard |
 |---|---|
-| Stores an object that commands or option completers read. No output, no prompt. | None |
-| Reads option values from a configuration | Fetch the `CommandLineRun` that the runner stored on the provider, and skip the read when `run.hasUsageErrors`. |
-| Reads option values, and the object must still be there on a partial line: option completers read it, or a command or action option that accepts a partial line needs it | Skip the read when `run.isInvalid`, or when `context.config.error(option)` is non-null for an option that it reads, as shown below. Only this kind of middleware needs the finer guard. |
-| Writes output, prompts, or does slow work | Returns at once when `context.runMode == CommandRunMode.completion`. Stdout carries the completion response then. |
-| Is a middleware of the runner and writes to stdout | Writes nothing when the built-in `completion` command runs. That command writes the script to stdout, and a shell reads the script from there. `context.runMode` is `CommandRunMode.execution`. The command after the runner is a `CompletionCommand`. |
-| Applies when a command of the application runs: a login check, an update check, timing | `executedCommand(context)` below |
+| Belongs to the run of an application command: a login check, an update check, timing, a prompt, a network call | `if (executedCommand(context) == null) return;`, with the function below. |
+| Reads a mandatory option | `if (run.hasUsageErrors) return;`, with `run` being `context.provider.fetch<CommandLineRun>()`. |
+| Writes output or does slow work, also for help and action options | `if (context.runMode == CommandRunMode.completion) return;`. A middleware of the runner that writes to stdout adds the `CompletionCommand` check below. |
+| Anything else: stores an object, reads options that have a default or reads them with `optionalValue`, maps errors, releases with `maybeFetch` | None |
 
-The `CommandLineRun` describes the command line of the run:
+Why the one line is enough:
 
-`lineState` is the state of the line by the worst error on it: `CommandLineState.complete`, `partial`, or `invalid`. Three getters read it:
+- `executedCommand` returns a command only when a command of the application runs. That excludes help, action options, the built-in `completion` command, and completion requests. A command runs on a line without errors, unless it accepts a partial command line itself, so every option reads safely. This guard needs no second one.
+- `hasUsageErrors` is true whenever a value on the line is missing or wrong. That covers `--help`, `help`, and action options on a line with a mandatory value left out, and a completion request on such a line.
+- Without a guard, an option that has a default always reads: outside completion a middleware runs only when everything written on the line is valid.
 
-| Getter | True when |
-|---|---|
-| `hasUsageErrors` | A configuration on the line has an error: the line is partial or invalid. Reading an option that has an error throws an `InvalidParseStateError`. A run starts with errors when a command or action option that accepts a partial command line is missing a mandatory value. An option-value completion can also retain errors: `--url <TAB>` leaves a missing value, while `--url=<TAB>` on an otherwise complete line often has none. |
-| `isPartial` | The only errors are values that were left out: a mandatory option, a mandatory group, or a required subcommand. In a run that reaches the middlewares outside completion, it is the same as `hasUsageErrors`. In completion, the value that is being completed as a separate word, as in `--url <TAB>`, counts as left out too. |
-| `isInvalid` | Something was written wrongly: an unknown option or subcommand, an invalid value, options that exclude each other. A middleware sees this in completion only. |
-
-`isHelp` is true when `--help` or the `help` command runs, also on a complete line. A middleware that leaves help alone checks it in addition.
-
-A line that is being completed often has an error somewhere, so a middleware with the `run.hasUsageErrors` guard seldom stores its object during completion. That suits most middlewares, and it is the simplest guard. A middleware whose object must still be there on a partial line — for option completers, or for a command or action option that accepts a partial line and needs it — takes a finer one:
-
-```dart
-Middlewares.onBeforeRun((context) {
-  final run = context.provider.fetch<CommandLineRun>();
-  if (run.isInvalid) return;
-  if (context.config.error(GlobalOption.server) != null) return;
-  final server = context.config.value(GlobalOption.server);
-  context.provider.store(createApiClient(server));
-}),
-```
-
-- `isInvalid` stops it when something on the line was written wrongly. Two options that exclude each other have no error of their own, so only this check catches them.
-- Values that are left out are normal on a partial line, and the middleware runs all the same.
-- `error` returns the error of that one option, or null. It tells whether an option that the middleware reads is among the values left out. Check every option that it reads.
-- The completer fetches the object with `maybeFetch`.
-
-A middleware of the runner that writes to stdout stays silent for a completion request and for the built-in `completion` command:
-
-```dart
-Middlewares.onBeforeRun((context) {
-  if (context.runMode == CommandRunMode.completion) return;
-  if (context.root().next?.command is CompletionCommand) return;
-  stdout.writeln('starting');
-}),
-```
+The second and third rows are independent. A middleware that fits both takes both lines.
 
 `executedCommand` needs a base class for the commands of the application:
 
@@ -154,7 +121,7 @@ AppCommand? executedCommand<T>(CommandContext<OptionDefinition, T> context) {
 }
 ```
 
-A property of a command, such as `requireLogin`, is a definition and stays on the command class. The middleware reads it:
+The `CommandLineRun` names what runs: `actionOption` when an action option such as `--help` runs, and otherwise `command`, the last command on the line. A property of a command, such as `requireLogin`, is a definition and stays on the command class. The middleware reads it:
 
 ```dart
 Middlewares.onBeforeRun((context) async {
@@ -166,7 +133,41 @@ Middlewares.onBeforeRun((context) async {
 }),
 ```
 
-The `CommandLineRun` names what runs: `actionOption` when an action option such as `--help` runs, and otherwise `command`, the last command on the line.
+A middleware of the runner that writes to stdout for help and action options too stays silent for a completion request and for the built-in `completion` command. That command writes the script to stdout with `context.runMode` being `CommandRunMode.execution`, and a shell reads the script from there:
+
+```dart
+Middlewares.onBeforeRun((context) {
+  if (context.runMode == CommandRunMode.completion) return;
+  if (context.root().next?.command is CompletionCommand) return;
+  stdout.writeln('starting');
+}),
+```
+
+### An object that a partial line needs
+
+This guard is for two cases only. Every other middleware takes its guard from the table above.
+
+- An option completer reads the object that the middleware stores, so the middleware must also store it during a completion request, where the line is seldom complete.
+- A command or an action option that accepts a partial command line needs the object.
+
+The `hasUsageErrors` guard would skip such a middleware on every partial line. It checks the state of the options that it reads instead:
+
+```dart
+Middlewares.onBeforeRun((context) {
+  final run = context.provider.fetch<CommandLineRun>();
+  if (run.isInvalid) return;
+  if (context.config.error(DbOption.url) != null) return;
+  final url = context.config.value(DbOption.url);
+  context.provider.store(Database(url));
+}),
+```
+
+- `isInvalid` is true when something on the line was written wrongly: an unknown option or subcommand, an invalid value, options that exclude each other. A middleware sees this in completion only. Two options that exclude each other have no error of their own, so only this check catches them.
+- `context.config.error(option)` returns the error of that one option, or null. It tells whether a mandatory option that the middleware reads was left out. Check each mandatory option that it reads.
+- Values that are left out elsewhere are normal on a partial line, and the middleware runs all the same.
+- The object is absent when the guard returns, so the completer or the command fetches it with `maybeFetch`.
+
+`lineState` of the `CommandLineRun` holds the same as the getters: `CommandLineState.complete`, `partial` when the only errors are mandatory values that were left out, and `invalid`. `isPartial` reads the second. In completion, the value that is being completed as a separate word, as in `--url <TAB>`, counts as left out. `isHelp` is true when `--help` or the `help` command runs.
 
 ## Objects of one run
 
@@ -179,8 +180,6 @@ The `CommandLineRun` names what runs: `actionOption` when an action option such 
 ```dart
 Middlewares.withHooks(
   onRun: (context) {
-    final run = context.provider.fetch<CommandLineRun>();
-    if (run.hasUsageErrors) return context;
     final server = context.config.value(GlobalOption.server);
     context.provider.store(createApiClient(server));
     return context;
@@ -189,7 +188,7 @@ Middlewares.withHooks(
 ),
 ```
 
-`createApiClient` is a parameter of the function that builds the runner. Tests pass a function that returns a fake. The `onFinally` closes resources the middleware opened, such as connections or files. The caller owns the provider and may read what remains after the run.
+`GlobalOption.server` has a default and creating the client opens no connection, so this middleware has no guard. `createApiClient` is a parameter of the function that builds the runner. Tests pass a function that returns a fake. The `onFinally` closes resources the middleware opened, such as connections or files. The caller owns the provider and may read what remains after the run.
 
 The provider is keyed by the type argument:
 
