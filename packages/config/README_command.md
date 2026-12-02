@@ -548,11 +548,13 @@ The middlewares of the runner run for every valid command line, and not only
 for the commands of the application. They also run for `--help`,
 `help <command>`, action options, the built-in `completion` command, and when
 the shell completes an option value. The middlewares of the other commands
-run for some of these. A middleware has to take that into account:
+run for some of these. A middleware that such a run would disturb starts with
+a guard, an early return. Keep it as simple as the middleware allows: most
+middlewares need no guard or one line.
 
 | If the middleware | Then |
 |---|---|
-| Reads option values from a configuration | Skip the read when `hasUsageErrors` of the `CommandLineRun` is true. Reading an option that has an error throws an `InvalidParseStateError`. When the object must still be there on a [partial](#incomplete-command-lines) line — for option completers, or for a command or action option that accepts a partial line and needs it — use the finer guard below instead. |
+| Reads a mandatory option | Skip the read when `hasUsageErrors` of the `CommandLineRun` is true. The option may then be left out, and reading an option that has an error throws an `InvalidParseStateError`. An option that has a default, or that is read with `optionalValue`, needs no such check. |
 | Prints, prompts, or does slow work | Skip it when `context.runMode == CommandRunMode.completion`. Standard output then carries the completion response. |
 | Is a middleware of the runner and writes to standard output | Write nothing when the built-in `completion` command runs. That command writes the script to standard output, and a shell reads the script from there. `context.runMode` is `CommandRunMode.execution`. The command after the runner is a `CompletionCommand`: `context.root().next?.command is CompletionCommand`. |
 | Applies only when a command of the application runs, such as a login check or analytics | Also skip it when an action option runs (`actionOption` of the `CommandLineRun` is non-null), and when its `command` is not one of the application's commands. |
@@ -578,11 +580,11 @@ The `CommandLineRun` on the provider has what these guards need:
 
 A line that is being completed often has an error somewhere, so a
 middleware with the `hasUsageErrors` guard seldom stores its object during
-completion. That suits most middlewares, and it is the simplest guard. A
-middleware whose object must still be there on a partial line — for
-[option completers](#custom-completion-for-an-option-type), or for a
-command or action option that accepts a partial line and needs it — takes
-a finer one:
+completion. That suits most middlewares. Only two kinds of middleware check
+the error state of single options instead: one whose object an
+[option completer](#custom-completion-for-an-option-type) reads, and one
+whose object a command or action option that accepts a
+[partial](#incomplete-command-lines) line needs:
 
 ```dart
 onRun: (final context) {

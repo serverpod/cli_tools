@@ -205,13 +205,16 @@ final db = CommandImpl.branch<DbOption, int>(
 );
 ```
 
-The middlewares of the runner also run when no command of the application runs: for `--help`, `help <command>`, an action option, the built-in `completion` command, and a completion request for an option value. Those of a branch command run for some of these. Three rules follow:
+The middlewares of the runner also run when no command of the application runs: for `--help`, `help <command>`, an action option, the built-in `completion` command, and a completion request for an option value. Those of a branch command run for some of these. A guard, one early return at the top of the hook, keeps a middleware out of the runs that it would mishandle. Keep it as simple as the middleware allows: most middlewares take no guard or one line.
 
-- **Reading a configuration.** A run starts with configuration errors when a command or action option that accepts a partial command line is missing a mandatory value, such as `--url` of `db` above. An option-value completion can also retain errors: `--project <TAB>` leaves a missing value, while `--project=<TAB>` on an otherwise complete line often has none. Reading an option that has an error throws an `InvalidParseStateError`. The runner stores a `CommandLineRun` on the provider before the middlewares run. Skip the read when its `hasUsageErrors` is true. When the object must still be there on a partial line — for option completers, or for a command or action option that accepts a partial line and needs it — check `isInvalid` of the run and `context.config.error(option)` of each option that it reads instead, as [middlewares.md](references/middlewares.md#reach-and-guards) explains.
-- **Stdout of a runner middleware.** During a completion request, stdout carries the response, and a middleware writes nothing to it: `context.runMode == CommandRunMode.completion`. When the built-in `completion` command runs, stdout carries the script, and a middleware of the runner writes nothing to it. `runMode` is `CommandRunMode.execution` for that command. The command after the runner is a `CompletionCommand`: `context.root().next?.command is CompletionCommand`.
-- **Work that is meant for a command.** A check, a prompt, or a network call that belongs to the run of a command needs a guard.
+| The middleware | Guard |
+|---|---|
+| Stores an object, or reads options that have a default, as the one in [A complete program](#a-complete-program) does | None |
+| Reads a mandatory option, such as `--url` of `db` above. `--help`, `help`, action options, and completion requests run on a line where it may be left out, and the read then throws an `InvalidParseStateError`. | `if (run.hasUsageErrors) return;`, on the `CommandLineRun` that the runner stores on the provider. |
+| Writes output or does slow work | `if (context.runMode == CommandRunMode.completion) return;`. Stdout carries the completion response then. |
+| Belongs to the run of a command: a check, a prompt, a network call | The one-line `executedCommand` guard of [middlewares.md](references/middlewares.md#reach-and-guards), which covers all of the above. |
 
-[middlewares.md](references/middlewares.md) has the guards, the other forms, and the order.
+[middlewares.md](references/middlewares.md) has the full guard table, the other forms, and the order. It also has the one guard that checks the error state of single options. That guard is only for a middleware whose object an option completer reads, or that a command accepting a partial command line needs.
 
 ## Action options
 
@@ -257,7 +260,7 @@ It is a value of the option enum of the command where it is valid: `version(Vers
 
 Completion is built in for Bash, Zsh, Fish, PowerShell, and Carapace. Users run `mytool completion install` once.
 
-- **Stdout.** During a completion request, stdout carries the response. A middleware writes nothing then: it tests `context.runMode == CommandRunMode.completion`. The built-in `completion` command also writes to stdout, and a middleware of the runner writes nothing then either. See [Middlewares](#middlewares). An entry point that prints after `run` returns sets `completion: CompletionSettings(exitAfterResponse: true)` on the runner.
+- **Stdout.** During a completion request, stdout carries the response. A middleware that writes to stdout writes nothing then: it tests `context.runMode == CommandRunMode.completion`. The built-in `completion` command also writes to stdout, and a middleware of the runner writes nothing then either: [middlewares.md](references/middlewares.md#reach-and-guards). An entry point that prints after `run` returns sets `completion: CompletionSettings(exitAfterResponse: true)` on the runner.
 - **Option values.** The alternatives of a value come from the option type. For other alternatives, the option overrides `complete`: skill `config-options`, `references/custom-option-types.md`.
 
 Everything else is in the section "Shell completion" of `README_command.md`.
