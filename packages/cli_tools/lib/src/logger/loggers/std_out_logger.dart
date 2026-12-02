@@ -23,6 +23,16 @@ class StdOutLogger extends Logger {
     };
   }
 
+  static String _styleByLevel(final String message, final LogLevel level) {
+    return switch (level) {
+      LogLevel.debug => AnsiStyle.darkGray.wrap(message),
+      LogLevel.info => message,
+      LogLevel.warning => AnsiStyle.yellow.wrap(message),
+      LogLevel.error => AnsiStyle.red.wrap(message),
+      LogLevel.nothing => message,
+    };
+  }
+
   Progress? trackedAnimationInProgress;
 
   /// [logToStderrLevelThreshold] is the log level threshold at which messages
@@ -94,15 +104,7 @@ class StdOutLogger extends Logger {
     final bool newParagraph = false,
     final LogType type = TextLogType.normal,
   }) {
-    if (ansiSupported) {
-      final ansiMessage = _styleByLevel(message, level);
-
-      _log(ansiMessage, level, newParagraph, type);
-    } else {
-      final prefix = _levelPrefix(level);
-
-      _log(message, level, newParagraph, type, prefix: prefix);
-    }
+    _log(message, level, newParagraph, type);
   }
 
   @override
@@ -183,22 +185,30 @@ class StdOutLogger extends Logger {
     String message,
     final LogLevel logLevel,
     final bool newParagraph,
-    final LogType type, {
-    final String prefix = '',
-  }) {
+    final LogType type,
+  ) {
     if (message == '') return;
     if (!shouldLog(logLevel)) return;
 
     if (type is BoxLogType) {
-      message = _formatAsBox(
-        wrapColumn: wrapTextColumn ?? _defaultColumnWrap,
-        message: _stripAnsiCodes(message),
-        title: type.title != null ? _stripAnsiCodes(type.title!) : null,
+      // The level color is applied to the finished box, so that its escape
+      // codes do not count toward the widths of the box lines.
+      message = _styleByLevel(
+        _formatAsBox(
+          wrapColumn: wrapTextColumn ?? _defaultColumnWrap,
+          message: message,
+          title: type.title,
+        ),
+        logLevel,
       );
-      if (ansiSupported) {
-        message = _styleByLevel(message, logLevel);
-      }
-    } else if (type is TextLogType) {
+    } else {
+      message = _styleByLevel(message, logLevel);
+    }
+
+    if (type is TextLogType) {
+      // Without ANSI support the level is shown as a text prefix instead of
+      // a color.
+      final prefix = ansiSupported ? '' : _levelPrefix(logLevel);
       switch (type.style) {
         case TextLogStyle.command:
           message = '   ${AnsiStyle.cyan.wrap('\$')} $message';
@@ -273,27 +283,6 @@ class StdOutLogger extends Logger {
   }
 }
 
-String _styleByLevel(final String message, final LogLevel level) {
-  return switch (level) {
-    LogLevel.debug => AnsiStyle.darkGray.wrap(message),
-    LogLevel.info => message,
-    LogLevel.warning => AnsiStyle.yellow.wrap(message),
-    LogLevel.error => AnsiStyle.red.wrap(message),
-    LogLevel.nothing => message,
-  };
-}
-
-String _stripAnsiCodes(final String input) {
-  // Matches ANSI/VT escape sequences including:
-  // - C1 control chars introduced by ESC
-  // - CSI sequences (ESC [ ... final-byte)
-  // - OSC sequences (ESC ] ... BEL or ESC \\)
-  final ansiRegex = RegExp(
-    r'\x1B(?:\][^\x07\x1B]*(?:\x07|\x1B\\)|\[[0-?]*[ -/]*[@-~]|[@-Z\\-_])',
-  );
-  return input.replaceAll(ansiRegex, '');
-}
-
 /// wrap text based on column width
 String _wrapText(final String text, final int columnWidth) {
   final textLines = text.split('\n');
@@ -327,6 +316,17 @@ String? _tryGetLeadingTrimmableChar(final String text) {
   return null;
 }
 
+/// Matches ANSI escape sequences: CSI sequences, such as colors, and OSC
+/// sequences, such as hyperlinks.
+final _ansiEscapeSequence = RegExp(
+  r'\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\))',
+);
+
+/// Returns the length of [text] as shown in a terminal, which is the length
+/// without ANSI escape sequences.
+int _visibleLength(final String text) =>
+    text.replaceAll(_ansiEscapeSequence, '').length;
+
 /// Wraps the message in a box.
 ///
 ///  Example output:
@@ -346,7 +346,7 @@ String _formatAsBox({
 
   final maxTextWidthPerLine = wrapColumn - kEdges - kPaddingLeftRight * 2;
   final lines = _wrapText(message, maxTextWidthPerLine).split('\n');
-  final lineWidth = lines.map((final String line) => line.length).toList();
+  final lineWidth = lines.map(_visibleLength).toList();
   final maxColumnSize = lineWidth.reduce(
     (final int currLen, final int maxLen) => math.max(currLen, maxLen),
   );
@@ -362,7 +362,7 @@ String _formatAsBox({
     buffer.write('─' * (textWithPaddingWidth - 1));
   } else {
     buffer.write(' $title ');
-    buffer.write('─' * (textWithPaddingWidth - title.length - 3));
+    buffer.write('─' * (textWithPaddingWidth - _visibleLength(title) - 3));
   }
   buffer.write('┐');
   buffer.write('\n');

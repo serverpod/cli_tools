@@ -3,13 +3,6 @@ import 'package:test/test.dart';
 
 import 'test_utils/io_helper.dart';
 
-
-final _ansiRegex = RegExp(
-  r'\x1B\[[0-?]*[ -/]*[@-~]|\x1B\][^\x07\x1B]*(?:\x07|\x1B\\\\)|\x1B[@-Z\\\\-_]',
-);
-
-String _stripAnsi(final String input) => input.replaceAll(_ansiRegex, '');
-
 void main() {
   group('Given a StdOutLogger with default settings', () {
     final logger = StdOutLogger(LogLevel.debug);
@@ -130,14 +123,14 @@ void main() {
     });
   });
 
-  group('Given a StdOutLogger logging BoxLogType messages', () {
+  group('Given a StdOutLogger without ANSI support', () {
     final logger = StdOutLogger(LogLevel.debug);
 
-    test(
-        'when logging boxed plain text '
-        'then it renders the expected box framing', () async {
+    test('when logging an info message in a box with a title '
+        'then the box frames the message', () async {
       final (:stdout, :stderr, :stdin) = await collectOutput(
-        () => logger.info('hello world', type: BoxLogType(title: 'title')),
+        () =>
+            logger.info('hello world', type: const BoxLogType(title: 'title')),
       );
 
       expect(
@@ -149,52 +142,38 @@ void main() {
       expect(stderr.output, '');
     });
 
-    test(
-        'when logging boxed ANSI-styled text '
-        'then ANSI codes are stripped before width calculation', () async {
+    test('when logging a warning message in a box without a title '
+        'then the box frames the message without a level prefix', () async {
       final (:stdout, :stderr, :stdin) = await collectOutput(
-        () => logger.warning(
-          '\x1B[33mwarning\x1B[0m',
-          type: BoxLogType(title: '\x1B[31mwarn\x1B[0m'),
-        ),
-        ansiSupported: true,
+        () => logger.warning('warning message', type: const BoxLogType()),
       );
 
-      final stripped = _stripAnsi(stdout.output);
-
-      expect(stdout.output.contains('\x1B['), isTrue);
       expect(
-        stripped,
-        '┌─ warn ──┐\n'
-        '│ warning │\n'
-        '└─────────┘\n',
+        stdout.output,
+        '┌─────────────────┐\n'
+        '│ warning message │\n'
+        '└─────────────────┘\n',
       );
       expect(stderr.output, '');
     });
 
-    test(
-        'when logging boxed text containing non-SGR ANSI sequences '
-        'then control sequences are stripped before width calculation',
-        () async {
+    test('when logging a message with ANSI escape codes in a box '
+        'then the escape codes do not count toward the line widths', () async {
       final (:stdout, :stderr, :stdin) = await collectOutput(
-        () => logger.warning(
-          '\x1B]8;;https://example.com\x07click\x1B]8;;\x07',
-          type: BoxLogType(title: '\x1B[2Kwarn\x1B[0G'),
+        () => logger.info(
+          'plain line\n\x1B[1mbold\x1B[0m',
+          type: const BoxLogType(title: '\x1B[36mtitle\x1B[0m'),
         ),
-        ansiSupported: true,
       );
 
-      final stripped = _stripAnsi(stdout.output);
-
-      expect(stdout.output.contains('\x1B'), isTrue);
       expect(
-        stripped,
-        '┌─ warn ─┐\n'
-        '│ click │\n'
-        '└───────┘\n',
+        stdout.output,
+        '┌─ \x1B[36mtitle\x1B[0m ────┐\n'
+        '│ plain line │\n'
+        '│ \x1B[1mbold\x1B[0m       │\n'
+        '└────────────┘\n',
       );
       expect(stderr.output, '');
     });
   });
 }
-
