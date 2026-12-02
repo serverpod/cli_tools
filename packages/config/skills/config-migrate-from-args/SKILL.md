@@ -16,7 +16,7 @@ A CLI that is built on `BetterCommandRunner` of `cli_tools` 0.14 or older is mig
 The migration is done when all four statements hold.
 
 1. **No `args`.** No file of the package imports `package:args`, and `pubspec.yaml` does not list it. `ConfigParser` and `ConfigResults` are not used either: they are the `ArgParser` and `ArgResults` look-alikes of `config`, for code that changes over step by step.
-2. **Options are typed definitions.** Each set of options is an `OptionDefinition` enum. Each value is read from a `Configuration` with its type. No read is followed by a cast. No read is followed by a conversion that an option type does, unless the notes say why that option stays a string.
+2. **Options are typed definitions.** Each set of options is an `OptionDefinition` enum, or a list of options where [options.md](references/options.md#values-that-are-not-constants) calls for the list form. Each value is read from a `Configuration` with its type. No read is followed by a cast. No read is followed by a conversion that an option type does, unless the notes say why that option stays a string.
 3. **A command reads from its context.** A command reads option values from the `CommandContext` that it is run with. No field of a runner or a command holds parsed results.
 4. **The CLI behaves as before.** The only differences are the [forced changes](references/behavior-changes.md#forced-changes), the [changes from definitions](references/behavior-changes.md#changes-from-definitions), and the ones the person running the migration decided.
 
@@ -108,7 +108,7 @@ Done when each choice has an answer in the notes.
 Steps 1 and 2 edit nothing, so the code is still unmigrated.
 
 1. Run the analyzer and the tests. Note every failure that exists already. Note whether `dart format` leaves the package unchanged.
-2. Keep a copy of the unmigrated package in the scratch directory until the report is written, for example with `git worktree add`. A baseline invocation that turns out to be missing is captured from it.
+2. Keep a copy of the unmigrated package in the scratch directory until the report is written. `git worktree add` gives one when the working tree has no uncommitted changes. Otherwise copy the directory, so that the copy has those changes too. A baseline invocation that turns out to be missing is captured from it.
 3. Capture stdout, stderr, and the exit code of the invocations listed in [behavior-changes.md](references/behavior-changes.md#baseline-invocations), for each program. Write one file for each invocation, so that step 8 can write the same files again and compare them.
 
 Done when the scratch directory has one capture per listed invocation, and a note for each invocation that was skipped and why.

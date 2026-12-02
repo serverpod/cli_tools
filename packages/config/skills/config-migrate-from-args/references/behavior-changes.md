@@ -139,7 +139,7 @@ The usage text has a new layout. Take the new text from the migrated program, an
 - **`help <command>` does not find a hidden command.** `<command> --help` does.
 - **An action option takes the place of a subcommand.** A subcommand after it is a usage error: `dgit --version commit` printed the version, and is an error now. `dgit commit --version` works.
 - **`--help` wins.** It is valid anywhere on the line, and with an action option on the same line the usage is printed: `dgit --version --help` printed the version, and prints the usage now.
-- **No code of the application runs before a usage error.** See [Which command lines reach which code](#which-command-lines-reach-which-code).
+- **No middleware and no command runs for a command line with a usage error.** The callbacks of the option definitions, such as a `customValidator` or a `fromDefault`, do run: they are part of resolving the options. See [Which command lines reach which code](#which-command-lines-reach-which-code).
 
 ## Changes from definitions
 
@@ -174,17 +174,18 @@ After the migration:
 | Command line | Middlewares of the runner | `run` of the command |
 |---|---|---|
 | A command on a valid command line | Yes | Yes |
-| `--help`, `help <command>`. No arguments, with `canRunAsLeafCommand`. | Yes | No |
+| `--help`, `help <command>`, also on a command line that lacks a mandatory option. No arguments, with `canRunAsLeafCommand`. | Yes | No |
 | An action option | Yes | No |
 | Any usage error: an unknown command or option, a missing subcommand, a missing or invalid value, a missing mandatory option | No | No |
 | The built-in `completion` command | Yes | Built-in |
 | A completion request for an option value | Yes. `context.runMode` is `CommandRunMode.completion`. | No |
 | A completion request for a command name or an option name | No | No |
 
-Three differences follow. [commands.md](commands.md#runner-overrides) has the code for the first two.
+Four differences follow. [commands.md](commands.md#runner-overrides) has the code for the first three.
 
 - **Action options.** A middleware runs for an action option. The code after the early return of the old option test did not run for that option. The middleware skips that action option.
 - **Completion requests.** A middleware also runs for a completion request for an option value. Code that prints, prompts, or does slow work returns at once then.
+- **Missing mandatory values.** `--help` and action options run on a command line that lacks a mandatory option. A middleware that reads such an option fails before the help is printed, unless it skips the read then.
 - **Usage errors.** Code that ran before an unknown command or a missing subcommand was reported, such as an update check, no longer runs in that case. This is forced.
 
 ## No equivalent
