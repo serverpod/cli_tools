@@ -1,8 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:super_string/super_string.dart';
-
 import '../helpers/ansi_style.dart';
 import '../helpers/progress.dart';
 import '../logger.dart';
@@ -21,6 +19,24 @@ class StdOutLogger extends Logger {
       LogLevel.error => 'ERROR: ',
       LogLevel.nothing => '',
     };
+  }
+
+  static const String _ansiReset = '\x1B[0m';
+
+  static String _styleByLevel(final String message, final LogLevel level) {
+    final style = switch (level) {
+      LogLevel.debug => AnsiStyle.darkGray,
+      LogLevel.warning => AnsiStyle.yellow,
+      LogLevel.error => AnsiStyle.red,
+      LogLevel.info || LogLevel.nothing => null,
+    };
+    if (style == null || !ansiSupported) return message;
+
+    // A reset in the message would end the level color for the rest of the
+    // message, so the color is set again after each reset.
+    return style.wrap(
+      message.replaceAll(_ansiReset, '$_ansiReset${style.ansiCode}'),
+    );
   }
 
   Progress? trackedAnimationInProgress;
@@ -94,21 +110,7 @@ class StdOutLogger extends Logger {
     final bool newParagraph = false,
     final LogType type = TextLogType.normal,
   }) {
-    if (ansiSupported) {
-      final ansiMessage = switch (level) {
-        LogLevel.debug => AnsiStyle.darkGray.wrap(message),
-        LogLevel.info => message,
-        LogLevel.warning => AnsiStyle.yellow.wrap(message),
-        LogLevel.error => AnsiStyle.red.wrap(message),
-        LogLevel.nothing => message,
-      };
-
-      _log(ansiMessage, level, newParagraph, type);
-    } else {
-      final prefix = _levelPrefix(level);
-
-      _log(message, level, newParagraph, type, prefix: prefix);
-    }
+    _log(message, level, newParagraph, type);
   }
 
   @override
@@ -189,19 +191,30 @@ class StdOutLogger extends Logger {
     String message,
     final LogLevel logLevel,
     final bool newParagraph,
-    final LogType type, {
-    final String prefix = '',
-  }) {
+    final LogType type,
+  ) {
     if (message == '') return;
     if (!shouldLog(logLevel)) return;
 
     if (type is BoxLogType) {
-      message = _formatAsBox(
-        wrapColumn: wrapTextColumn ?? _defaultColumnWrap,
-        message: message,
-        title: type.title,
+      // The level color is applied to the finished box, so that its escape
+      // codes do not count toward the widths of the box lines.
+      message = _styleByLevel(
+        _formatAsBox(
+          wrapColumn: wrapTextColumn ?? _defaultColumnWrap,
+          message: message,
+          title: type.title,
+        ),
+        logLevel,
       );
-    } else if (type is TextLogType) {
+    } else {
+      message = _styleByLevel(message, logLevel);
+    }
+
+    if (type is TextLogType) {
+      // Without ANSI support the level is shown as a text prefix instead of
+      // a color.
+      final prefix = ansiSupported ? '' : _levelPrefix(logLevel);
       switch (type.style) {
         case TextLogStyle.command:
           message = '   ${AnsiStyle.cyan.wrap('\$')} $message';
@@ -276,38 +289,91 @@ class StdOutLogger extends Logger {
   }
 }
 
-/// wrap text based on column width
+/// Wraps each line of [text] at spaces, so that no line is longer than
+/// [columnWidth] as shown in a terminal. A word that is longer than
+/// [columnWidth] gets a line of its own. Leading spaces are kept, and
+/// trailing spaces are removed.
 String _wrapText(final String text, final int columnWidth) {
-  final textLines = text.split('\n');
-  final List<String> outLines = [];
-  for (var line in textLines) {
-    final leadingTrimChar = _tryGetLeadingTrimmableChar(line);
-    // wordWrap(...) uses trim as part of its implementation which removes all
-    // leading trimmable characters.
-    // In order to preserve them we temporarily replace the first char with a
-    // non trimmable character.
-    if (leadingTrimChar != null) {
-      line = '@${line.substring(1)}';
-    }
-
-    var wrappedLine = line.wordWrap(width: columnWidth);
-
-    if (leadingTrimChar != null) {
-      wrappedLine = '$leadingTrimChar${wrappedLine.substring(1)}';
-    }
-    outLines.add(wrappedLine);
-  }
-
-  return outLines.join('\n');
+  return text
+      .split('\n')
+      .map((final line) => _wrapLine(line, columnWidth))
+      .join('\n');
 }
 
-String? _tryGetLeadingTrimmableChar(final String text) {
-  if (text.isNotEmpty && text.first.trim().isEmpty) {
-    return text.first;
+String _wrapLine(final String line, final int columnWidth) {
+  final words = _splitAtSpaces(_trimRightVisible(line));
+  final lines = <String>[];
+  var current = words.first;
+  var currentLength = _visibleLength(current);
+  for (final word in words.skip(1)) {
+    final wordLength = _visibleLength(word);
+    if (currentLength + 1 + wordLength > columnWidth &&
+        _hasVisibleText(current)) {
+      lines.add(current.trimRight());
+      current = word;
+      currentLength = wordLength;
+    } else {
+      current = '$current $word';
+      currentLength += 1 + wordLength;
+    }
   }
-
-  return null;
+  lines.add(current);
+  return lines.join('\n');
 }
+
+/// Matches ANSI escape sequences: CSI sequences, such as colors, and OSC
+/// sequences, such as hyperlinks.
+final _ansiEscapeSequence = RegExp(
+  r'\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\))',
+);
+
+/// Matches a space or an ANSI escape sequence. Since an escape sequence is
+/// matched as a whole, a space inside one is not matched on its own.
+final _spaceOrAnsiEscapeSequence = RegExp(
+  '${_ansiEscapeSequence.pattern}| ',
+);
+
+/// Splits [line] at the spaces that are not inside ANSI escape sequences.
+List<String> _splitAtSpaces(final String line) {
+  final words = <String>[];
+  var start = 0;
+  for (final match in _spaceOrAnsiEscapeSequence.allMatches(line)) {
+    if (match[0] == ' ') {
+      words.add(line.substring(start, match.start));
+      start = match.end;
+    }
+  }
+  words.add(line.substring(start));
+  return words;
+}
+
+/// Matches the end of a line that has only spaces and ANSI escape sequences.
+final _trailingSpacesAndAnsiEscapeSequences = RegExp(
+  '(?:${_ansiEscapeSequence.pattern}| )*\$',
+);
+
+/// Removes the trailing whitespace of [line], also when it is followed by
+/// ANSI escape sequences, such as the reset at the end of a colored line.
+/// The escape sequences are kept.
+String _trimRightVisible(final String line) {
+  final trimmed = line.trimRight();
+  final trailing = _trailingSpacesAndAnsiEscapeSequences.firstMatch(trimmed)!;
+  return trimmed.substring(0, trailing.start) +
+      trailing[0]!.replaceAllMapped(
+        _spaceOrAnsiEscapeSequence,
+        (final match) => match[0] == ' ' ? '' : match[0]!,
+      );
+}
+
+/// Returns true if [text] has a character other than whitespace outside
+/// ANSI escape sequences.
+bool _hasVisibleText(final String text) =>
+    text.replaceAll(_ansiEscapeSequence, '').trim().isNotEmpty;
+
+/// Returns the length of [text] as shown in a terminal, which is the length
+/// without ANSI escape sequences.
+int _visibleLength(final String text) =>
+    text.replaceAll(_ansiEscapeSequence, '').length;
 
 /// Wraps the message in a box.
 ///
@@ -328,7 +394,7 @@ String _formatAsBox({
 
   final maxTextWidthPerLine = wrapColumn - kEdges - kPaddingLeftRight * 2;
   final lines = _wrapText(message, maxTextWidthPerLine).split('\n');
-  final lineWidth = lines.map((final String line) => line.length).toList();
+  final lineWidth = lines.map(_visibleLength).toList();
   final maxColumnSize = lineWidth.reduce(
     (final int currLen, final int maxLen) => math.max(currLen, maxLen),
   );
@@ -344,7 +410,7 @@ String _formatAsBox({
     buffer.write('─' * (textWithPaddingWidth - 1));
   } else {
     buffer.write(' $title ');
-    buffer.write('─' * (textWithPaddingWidth - title.length - 3));
+    buffer.write('─' * (textWithPaddingWidth - _visibleLength(title) - 3));
   }
   buffer.write('┐');
   buffer.write('\n');

@@ -122,4 +122,115 @@ void main() {
       expect(stderr.output, 'ERROR: error message\n');
     });
   });
+
+  group('Given a StdOutLogger without ANSI support', () {
+    final logger = StdOutLogger(LogLevel.debug);
+
+    test('when logging an info message in a box with a title '
+        'then the box frames the message', () async {
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () =>
+            logger.info('hello world', type: const BoxLogType(title: 'title')),
+      );
+
+      expect(
+        stdout.output,
+        '┌─ title ─────┐\n'
+        '│ hello world │\n'
+        '└─────────────┘\n',
+      );
+      expect(stderr.output, '');
+    });
+
+    test('when logging a warning message in a box without a title '
+        'then the box frames the message without a level prefix', () async {
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.warning('warning message', type: const BoxLogType()),
+      );
+
+      expect(
+        stdout.output,
+        '┌─────────────────┐\n'
+        '│ warning message │\n'
+        '└─────────────────┘\n',
+      );
+      expect(stderr.output, '');
+    });
+
+    test('when logging a message with ANSI escape codes in a box '
+        'then the escape codes do not count toward the line widths', () async {
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.info(
+          'plain line\n\x1B[1mbold\x1B[0m',
+          type: const BoxLogType(title: '\x1B[36mtitle\x1B[0m'),
+        ),
+      );
+
+      expect(
+        stdout.output,
+        '┌─ \x1B[36mtitle\x1B[0m ────┐\n'
+        '│ plain line │\n'
+        '│ \x1B[1mbold\x1B[0m       │\n'
+        '└────────────┘\n',
+      );
+      expect(stderr.output, '');
+    });
+
+    test('when logging a message longer than the terminal width '
+        'then the message is wrapped at spaces', () async {
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.info('  ${'a' * 70} ${'b' * 9} c'),
+      );
+
+      expect(stdout.output, '  ${'a' * 70}\n${'b' * 9} c\n');
+      expect(stderr.output, '');
+    });
+
+    test('when logging a message with ANSI escape codes '
+        'that fits the terminal width '
+        'then the message is not wrapped', () async {
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.info('\x1B[1m${'a' * 70}\x1B[0m ${'b' * 9}'),
+      );
+
+      expect(stdout.output, '\x1B[1m${'a' * 70}\x1B[0m ${'b' * 9}\n');
+      expect(stderr.output, '');
+    });
+
+    test('when logging a message with ANSI escape codes in a box '
+        'that fits the box width '
+        'then the message is not wrapped', () async {
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.info(
+          '\x1B[1m${'a' * 66}\x1B[0m ${'b' * 9}',
+          type: const BoxLogType(),
+        ),
+      );
+
+      expect(
+        stdout.output,
+        '┌${'─' * 78}┐\n'
+        '│ \x1B[1m${'a' * 66}\x1B[0m ${'b' * 9} │\n'
+        '└${'─' * 78}┘\n',
+      );
+      expect(stderr.output, '');
+    });
+
+    test('when logging a message with an ANSI escape sequence '
+        'that contains a space '
+        'then the message is not wrapped inside the sequence', () async {
+      final message = '\x1B]0;${'a' * 75} b\x07hello';
+      final (:stdout, :stderr, :stdin) = await collectOutput(
+        () => logger.info(message, type: const BoxLogType()),
+      );
+
+      expect(
+        stdout.output,
+        '┌───────┐\n'
+        '│ $message │\n'
+        '└───────┘\n',
+      );
+      expect(stderr.output, '');
+    });
+  });
 }
