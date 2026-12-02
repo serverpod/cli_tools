@@ -90,8 +90,8 @@ enum CliOption<V extends Object> implements OptionDefinition<V> {
 
 `args` called the `callback` of every option when the arguments were parsed, with the value or the default.
 
-- A callback that checks the value becomes `customValidator:`. It takes the name of a top-level or static function. The function throws a `FormatException` for a malformed value and an `InvalidValueException` for a value that is well-formed but not acceptable. It is called only when the option has a value. Where the callback also rejected the null of an option that was not given, the option gets `mandatory: true` for that part.
-- Any other callback becomes code after the configuration is resolved. It reads the value and does what the callback did. Keep the order of the definitions when the callbacks depend on each other.
+- A callback that only checks its own value becomes `customValidator:`. It takes the name of a top-level or static function. The function throws a `FormatException` for a malformed value and an `InvalidValueException` for a value that is well-formed but not acceptable. It is called only when the option has a value. Where the callback also rejected the null of an option that was not given, the option gets `mandatory: true` for that part.
+- Any other callback becomes code after the configuration is resolved. That includes a check that reads what another callback set. The code reads the value and does what the callback did. Keep the order of the definitions when the callbacks depend on each other.
 - When several places parsed with the same parser, such as `main` and a test, that code goes in one function that each of them calls with the resolved configuration.
 
 ### Values that are not constants
@@ -187,7 +187,7 @@ In a command, such a check throws a `CommandUsageException` with its old message
 | `results['x']`, `results.flag('x')`, `results.option('x')`, `results.multiOption('x')` | `config.value(CliOption.x)` when the option is mandatory or has a default. `config.optionalValue(CliOption.x)` otherwise, which is nullable. |
 | A cast or a `!` after the read | Remove it. The read has the type of the option. |
 | `results.wasParsed('x')` | `config.valueSourceType(CliOption.x) == ValueSourceType.arg` |
-| `results.options` | `config.optionsWhereSource((source) => source != ValueSourceType.noValue)`, the options that have a value. They are the enum values, where `results.options` had the names: test `contains(CliOption.x)`, or get the names with `.map((o) => o.option.argName)`. |
+| `results.options` | `config.optionsWhereSource((source) => source != ValueSourceType.noValue)`, the options that have a value. They are the enum values, where `results.options` had the names: test `contains(CliOption.x)`, or get the names with `.map((o) => o.option.argName).nonNulls`, which leaves out the positional options. The names come in the order of the definitions, where `args` had the order of the command line. |
 | `results.rest` | See [Positional arguments](#positional-arguments). |
 | `results.arguments` | The list that was given to `resolve` |
 | `results.command`, `results.name` | [commands.md](commands.md#parser-commands) |
