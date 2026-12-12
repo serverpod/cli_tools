@@ -41,7 +41,10 @@ void main() {
       },
     );
 
-    expect(stdout.output, endsWith('Press [Enter] to confirm.\n'));
+    expect(
+      stdout.output,
+      endsWith('Press [Enter] to confirm or [q] to quit.\n'),
+    );
   });
 
   test('Given select prompt '
@@ -156,7 +159,7 @@ void main() {
 ${underline('(●) Option 2')}
 (○) Option 3
 
-Press [Enter] to confirm.
+Press [Enter] to confirm or [q] to quit.
 ''');
   });
 
