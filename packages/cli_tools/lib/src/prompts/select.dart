@@ -125,8 +125,8 @@ void _renderState({
 
   logger.write(
     state.multiple
-        ? 'Press [Space] to toggle selection, [Enter] to confirm.'
-        : 'Press [Enter] to confirm.',
+        ? 'Press [Space] to toggle selection, [Enter] to confirm, or [q] to quit.'
+        : 'Press [Enter] to confirm or [q] to quit.',
     LogLevel.info,
     newParagraph: true,
   );

@@ -69,7 +69,7 @@ void main() {
     expect(stdout.output, startsWith('Choose multiple options:\n'));
   });
 
-  test('Given select prompt '
+  test('Given multiselect prompt '
       'when providing options '
       'then instruction should be given last', () async {
     final (:stdout, :stderr, :stdin) = await collectOutput(
@@ -85,7 +85,9 @@ void main() {
 
     expect(
       stdout.output,
-      endsWith('Press [Space] to toggle selection, [Enter] to confirm.\n'),
+      endsWith(
+        'Press [Space] to toggle selection, [Enter] to confirm, or [q] to quit.\n',
+      ),
     );
   });
 
@@ -233,7 +235,7 @@ void main() {
 ${underline('(●) Option 2')}
 (○) Option 3
 
-Press [Space] to toggle selection, [Enter] to confirm.
+Press [Space] to toggle selection, [Enter] to confirm, or [q] to quit.
 ''');
   });
 
